@@ -999,6 +999,7 @@ function mountContentEditor(container) {
     value: draft.perChannel[draft.active].content,
     showTemplateTools: true,
     showSmsConfigMode: !isSystemTask(),
+    getBizLine: () => V2_PRODUCT_LINES.find(p => p.siteId === rhCurrentSite())?.bl || '',
     onChange: () => {
       draft.perChannel[draft.active].content = panelContentEditor.getValue();
       if (panelEmailCheck && draft.active === 'email') panelEmailCheck.update(rhEmailCheckInput());
@@ -1425,6 +1426,9 @@ function createTask() {
       : `请完成「${CHANNELS[missing].tip}」通道的时机与内容配置`);
     return;
   }
+  const rhBl = V2_PRODUCT_LINES.find(p => p.siteId === rhCurrentSite())?.bl || '';
+  const bizBad = draft.channels.map(c => ({ c, e: contentBizError(c, draft.perChannel[c].content, rhBl) })).find(x => x.e);
+  if (bizBad) { showToast(`「${CHANNELS[bizBad.c].tip}」${bizBad.e}`); return; }
   const fbBad = draft.channels.map(c => ({ c, e: fallbackSmsError(contentFallbackSms(c, draft.perChannel[c].content)) })).find(x => x.e);
   if (fbBad) { showToast(`「${CHANNELS[fbBad.c].tip}」失败后短信：${fbBad.e}`); return; }
 
@@ -1482,6 +1486,9 @@ function saveEditedTask() {
     showToast(`请完成「${CHANNELS[missing].tip}」通道的内容配置`);
     return;
   }
+  const rhBl = V2_PRODUCT_LINES.find(p => p.siteId === rhCurrentSite())?.bl || '';
+  const bizBad = draft.channels.map(c => ({ c, e: contentBizError(c, draft.perChannel[c].content, rhBl) })).find(x => x.e);
+  if (bizBad) { showToast(`「${CHANNELS[bizBad.c].tip}」${bizBad.e}`); return; }
   const fbBad = draft.channels.map(c => ({ c, e: fallbackSmsError(contentFallbackSms(c, draft.perChannel[c].content)) })).find(x => x.e);
   if (fbBad) { showToast(`「${CHANNELS[fbBad.c].tip}」失败后短信：${fbBad.e}`); return; }
   const t = typeof TASK_RECORDS !== 'undefined' ? TASK_RECORDS.find(x => x.id === editingTaskId) : null;
@@ -1567,6 +1574,7 @@ function bindTaskDrawer() {
     if (!draft) return;
     draft.productLine = rhCurrentSite();
     if (panelEmailCheck) panelEmailCheck.update(rhEmailCheckInput());
+    panelContentEditor?.refreshBizLine?.();
     rhAfterRender();
   });
   document.getElementById('createTaskBtn')?.addEventListener('click', submitTaskDrawer);

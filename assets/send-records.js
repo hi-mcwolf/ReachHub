@@ -446,6 +446,7 @@ function openSendDetail(recordId) {
         ${d('发送时间', r.sendTime)}
         ${d('通道', `<span class="tag tag-primary">${r.channel}${r.sub ? ' · ' + r.sub : ''}</span>`)}
         ${d('内容版本', `v${r.contentVersion}`)}
+        ${r.channel === 'Push' && V2_PRODUCT_LINES.find(p => p.siteId === r.site)?.bl === 'BP' ? d('H5 链接', esc(r.h5Url || 'https://bingoplus.com')) : ''}
         ${d('活动 ID', fmt(r.activityId))}
         ${d('活动名称', esc(fmt(r.activityName)))}
       </div>

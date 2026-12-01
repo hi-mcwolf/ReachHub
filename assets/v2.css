@@ -122,3 +122,16 @@ tr.v2-drop-target td { border-top: 2px solid var(--primary); }
 .sdk-frame { border: 2px dashed #A88BEB; border-radius: 10px; position: relative; padding: 14px; }
 .sdk-frame::before { content: attr(data-label); position: absolute; top: -10px; left: 12px; background: #A88BEB; color: #fff; font-size: 11px; padding: 0 6px; border-radius: 3px; }
 .sdk-event-log { font-family: ui-monospace, Menlo, monospace; font-size: 12px; background: #1E1E24; color: #CFE8CF; border-radius: 8px; padding: 10px 12px; max-height: 180px; overflow: auto; white-space: pre-wrap; }
+
+/* Push H5 链接 / 站内信平铺消息类型（BP） */
+.ce-h5-row{display:flex;gap:8px;align-items:center}
+.ce-h5-row .input{flex:1}
+.ce-h5-err{color:#f5222d;font-size:12px;margin-top:4px}
+.ce-h5-err:empty{display:none}
+.input.is-error{border-color:#f5222d}
+.ce-msgtype-cards{display:flex;flex-wrap:wrap;gap:8px}
+.ce-msgtype-card{position:relative;display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1px solid #d9d9d9;border-radius:6px;cursor:pointer;font-size:13px;color:#595959;background:#fff;user-select:none}
+.ce-msgtype-card input{position:absolute;opacity:0;width:0;height:0}
+.ce-msgtype-dot{width:14px;height:14px;border:1px solid #bfbfbf;border-radius:50%;box-sizing:border-box;flex:none}
+.ce-msgtype-card.is-on{border-color:#1677ff;color:#1677ff;background:#f0f6ff}
+.ce-msgtype-card.is-on .ce-msgtype-dot{border:4px solid #1677ff}

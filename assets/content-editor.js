@@ -11,6 +11,33 @@ const INBOX_MSG_TYPES = [
   { value: 'deposit_withdraw', label: 'Deposit and withdraw' },
   { value: 'event_notification', label: 'event notifacation' },
 ];
+/* BP 业务线站内信消息类型：平铺单选，新增 System（CS Team）（Push H5 链接与站内信类型 PRD 6.3） */
+const INBOX_MSG_TYPES_BP = [
+  { value: 'otp', label: 'OTP' },
+  { value: 'deposit_withdraw', label: 'Deposit and Withdraw' },
+  { value: 'event_notification', label: 'Event Notification' },
+  { value: 'jackpot_information', label: 'Jackpot Information' },
+  { value: 'system_cs', label: 'System（CS Team）' },
+];
+/* BP Push H5 链接：必填，默认 https://bingoplus.com，不配置是否登录（PRD 6.1） */
+const PUSH_H5_DEFAULT = 'https://bingoplus.com';
+function inboxMsgTypeLabel(v) {
+  const o = [...INBOX_MSG_TYPES_BP, ...INBOX_MSG_TYPES].find(x => x.value === v);
+  return o ? o.label : (v || '-');
+}
+function pushH5Error(url) {
+  const v = (url || '').trim();
+  if (!v) return '请输入 H5 链接';
+  if (!/^https:\/\/\S+$/.test(v) || v.length > 2048) return '请输入以 https:// 开头的链接';
+  return '';
+}
+/* 提交前校验：BP 业务线 Push 必须有合法 H5 链接 */
+function contentBizError(channel, content, bl) {
+  if (bl !== 'BP') return '';
+  const ch = normalizeChannel(channel);
+  if (ch === 'push') return pushH5Error(content && content.h5Url);
+  return '';
+}
 const INBOX_JUMP_TYPES = [
   { value: 'inapp', label: '站内' },
   { value: 'outapp', label: '站外' },
@@ -49,7 +76,7 @@ function isMediaChannel(ch) {
 function defaultContentValue(channel) {
   const ch = normalizeChannel(channel);
   if (ch === 'email') return { contentType: 'custom', subject: '', preheader: '', sender: 'marketing@bingoplus.com', body: '', htmlFile: null };
-  if (ch === 'push') return { title: '', body: '', appIcon: null, image: null, androidUrl: '', iosUrl: '' };
+  if (ch === 'push') return { title: '', body: '', appIcon: null, image: null, androidUrl: '', iosUrl: '', h5Url: '' };
   if (ch === 'sms') return { configMode: 'unified', text: '', shortLinkUrl: '', shortLinkResult: '', files: [] };
   if (ch === 'inbox') return { msgType: '', title: '', body: '', buttonText: '', jumpType: '', url: '', jumpParams: '' };
   if (ch === 'viber') {
@@ -266,7 +293,7 @@ function bindFallbackSms(root, cls, fb, emit) {
   return { el: box, read: () => ({ ...fb }) };
 }
 
-function createContentEditor({ container, channel, value, onChange, showTemplateTools = true, showSmsConfigMode = true }) {
+function createContentEditor({ container, channel, value, onChange, showTemplateTools = true, showSmsConfigMode = true, getBizLine = () => '' }) {
   const ch = normalizeChannel(channel);
   let data = ensureContentValue(ch, value);
   let quill = null;
@@ -513,6 +540,9 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
 
   /* ---------------- Push ---------------- */
   function renderPush() {
+    const isBp = getBizLine() === 'BP';
+    if (isBp && !data.h5Url) data.h5Url = PUSH_H5_DEFAULT;
+    if (!isBp) data.h5Url = '';
     container.innerHTML = `
       <div class="content-editor-wrap">
         <div class="field-label-row">
@@ -545,9 +575,31 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
           <div class="field"><span class="field-label">iOS 跳转地址</span>
             <input class="input ce-ios" value="${data.iosUrl || ''}" placeholder="非必填"></div>
         </div>
+        ${isBp ? `<div class="field ce-h5-field"><span class="field-label">H5 链接<span class="req-mark">*</span></span>
+          <div class="ce-h5-row">
+            <input class="input ce-h5" value="${String(data.h5Url || '').replace(/"/g, '&quot;')}" placeholder="请输入 H5 链接" maxlength="2048">
+            <button type="button" class="btn btn-outline btn-sm ce-h5-open">打开 H5</button>
+          </div>
+          <div class="ce-h5-err"></div>
+        </div>` : ''}
       </div>`;
     container.querySelectorAll('.ce-title, .ce-text, .ce-android, .ce-ios').forEach(el =>
       el.addEventListener('input', emit));
+    if (isBp) {
+      const h5 = container.querySelector('.ce-h5');
+      const openBtn = container.querySelector('.ce-h5-open');
+      const errEl = container.querySelector('.ce-h5-err');
+      const syncH5 = (showErr) => {
+        const e = pushH5Error(h5.value);
+        openBtn.disabled = !!e;
+        h5.classList.toggle('is-error', !!e && showErr);
+        errEl.textContent = showErr ? e : '';
+      };
+      h5.addEventListener('input', () => { data.h5Url = h5.value; syncH5(true); emit(); });
+      h5.addEventListener('blur', () => syncH5(true));
+      openBtn.addEventListener('click', () => { if (!pushH5Error(h5.value)) window.open(h5.value.trim(), '_blank', 'noopener'); });
+      syncH5(false);
+    }
     bindUpload(container.querySelector('.ce-upload-app'), container.querySelector('.ce-file-app'),
       container.querySelector('.ce-preview-app'), name => { data.appIcon = name; emit(); });
     bindUpload(container.querySelector('.ce-upload-img'), container.querySelector('.ce-file-img'),
@@ -567,6 +619,7 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
       image: data.image,
       androidUrl: container.querySelector('.ce-android')?.value ?? data.androidUrl,
       iosUrl: container.querySelector('.ce-ios')?.value ?? data.iosUrl,
+      h5Url: container.querySelector('.ce-h5')?.value ?? data.h5Url,
     });
   }
 
@@ -656,6 +709,10 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
 
   /* ---------------- 站内信 ---------------- */
   function renderInbox() {
+    const isBp = getBizLine() === 'BP';
+    if (isBp && !INBOX_MSG_TYPES_BP.some(o => o.value === data.msgType)) data.msgType = '';
+    if (!isBp && !INBOX_MSG_TYPES.some(o => o.value === data.msgType)) data.msgType = '';
+    const uid = Math.random().toString(36).slice(2, 8);
     container.innerHTML = `
       <div class="content-editor-wrap">
         <div class="field-label-row">
@@ -663,10 +720,13 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
           ${templateToolsHtml(showTemplateTools)}
         </div>
         <div class="field"><span class="field-label">消息类型<span class="req-mark">*</span></span>
-          <select class="select ce-msg-type">
+          ${isBp ? `<div class="ce-msgtype-cards" role="radiogroup">
+            ${INBOX_MSG_TYPES_BP.map(o => `<label class="ce-msgtype-card${data.msgType === o.value ? ' is-on' : ''}">
+              <input type="radio" name="ceMsgType_${uid}" value="${o.value}" ${data.msgType === o.value ? 'checked' : ''}><span class="ce-msgtype-dot"></span>${o.label}</label>`).join('')}
+          </div>` : `<select class="select ce-msg-type">
             <option value="">请选择消息类型</option>
             ${INBOX_MSG_TYPES.map(o => `<option value="${o.value}" ${data.msgType === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}
-          </select>
+          </select>`}
         </div>
         <div class="field"><span class="field-label">标题<span class="req-mark">*</span></span>
           <input class="input ce-title" value="${data.title || ''}" placeholder="请输入标题"></div>
@@ -695,6 +755,11 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
     initCharCounters(container);
     container.querySelectorAll('.ce-msg-type, .ce-title, .ce-button-text, .ce-jump-type, .ce-url, .ce-jump-params')
       .forEach(el => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', emit));
+    container.querySelectorAll('.ce-msgtype-card input').forEach(r => r.addEventListener('change', () => {
+      data.msgType = r.value;
+      container.querySelectorAll('.ce-msgtype-card').forEach(c => c.classList.toggle('is-on', c.contains(r)));
+      emit();
+    }));
 
     mountRte(data.body).then(() => {
       bindTemplateTools(container, () => quill.getText(), text => {
@@ -706,7 +771,7 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
     enhanceSelects(container);
 
     currentGetValue = () => ({
-      msgType: container.querySelector('.ce-msg-type')?.value ?? data.msgType,
+      msgType: container.querySelector('.ce-msg-type')?.value ?? container.querySelector('.ce-msgtype-card input:checked')?.value ?? (container.querySelector('.ce-msgtype-card') ? '' : data.msgType),
       title: container.querySelector('.ce-title')?.value ?? data.title,
       body: getRteHtml(data.body),
       buttonText: container.querySelector('.ce-button-text')?.value ?? data.buttonText,
@@ -1140,6 +1205,13 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
     getValue() {
       data = getValue();
       return data;
+    },
+    /* 产品线切换后按业务线重渲染（BP：Push H5 链接 / 站内信平铺消息类型） */
+    refreshBizLine() {
+      if (ch !== 'push' && ch !== 'inbox') return;
+      data = getValue();
+      render();
+      emit();
     },
     setValue(v) {
       data = ensureContentValue(ch, v);

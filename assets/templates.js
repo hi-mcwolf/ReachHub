@@ -516,6 +516,7 @@ function mountTplContentEditor(tpl, editable) {
     value,
     showTemplateTools: false,
     showSmsConfigMode: false,
+    getBizLine: () => V2_PRODUCT_LINES.find(p => p.siteId === tpl.site)?.bl || '',
     onChange: () => {
       tpl.content = tplContentEditor.getValue();
       if (tplEmailCheck) tplEmailCheck.update(tplCheckInput(tpl));
@@ -631,6 +632,7 @@ function renderDrawerBody(tpl, mode) {
     bizSel.addEventListener('change', () => {
       tpl.site = bizSel.value;
       syncBizMeta();
+      tplContentEditor?.refreshBizLine?.();
       if (tplEmailCheck) tplEmailCheck.update(tplCheckInput(tpl));
     });
   }
@@ -687,6 +689,8 @@ function saveTemplate() {
   }
   if (tplContentEditor) tpl.content = tplContentEditor.getValue();
   if (!tpl.name) { showToast('请输入模板名称'); return; }
+  const tplBizErr = contentBizError(tpl.channel, tpl.content, V2_PRODUCT_LINES.find(p => p.siteId === tpl.site)?.bl || '');
+  if (tplBizErr) { showToast(tplBizErr); return; }
   if (!tpl.code) tpl.code = nextTplCode(tpl.channel);
   /* 模板保存触发全量检测（6.9.2）：结果与采纳 / 忽略记录随模板版本存档，不阻断保存 */
   let checkMsg = '';
