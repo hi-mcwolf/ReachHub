@@ -20,7 +20,7 @@ const QUEUE_LIVE = {
 const QUEUE_EXPIRE = { T20260713007: '18:10' };
 /* 演示视角的「队列管理」业务线范围（6.11.2：通道管理员按所辖业务线） */
 const QUEUE_BL_SCOPE = { channel: ['BP'], admin: null };
-const QUEUE_ACTIONS = RH_JUMP_RESERVE ? ['排序', '插队', '取消插队', '切换供应商', '切回', '占位设置', '占位取消', '计划占位设置', '计划占位取消', '占位生效', '终止'] : ['排序', '切换供应商', '切回', '终止'];
+const QUEUE_ACTIONS = RH_JUMP_RESERVE ? ['排序', '插队', '取消插队', '切换供应商', '切回', '占位设置', '占位取消', '计划占位设置', '计划占位取消', '占位生效', '终止'] : ['排序', '切换供应商', '切回']; /* 终止在任务记录操作（Marvin 2026-11-25） */
 const QUEUE_STATUS_TAG = {
   正常: 'tag-success', 拥堵: 'tag-danger', /* 队列状态只有两种（Marvin 2026-11-12）；停用账号不列出 */
 };
@@ -441,7 +441,7 @@ function qTaskRow(t, i, sim) {
   if (RH_JUMP_RESERVE && !hi && i > 0) ops.push(`<a class="link-btn" data-jump="${t.id}">插队</a>`);
   if (RH_JUMP_RESERVE && hi) ops.push(`<a class="link-btn" data-unjump="${t.id}">取消插队</a>`);
   if (typeof qsRowOps === 'function') ops.push(...qsRowOps(t));
-  ops.push(`<a class="link-btn link-btn-danger" data-stop="${t.id}">终止</a>`);
+  if (RH_QUEUE_STOP) ops.push(`<a class="link-btn link-btn-danger" data-stop="${t.id}">终止</a>`);
   ops.push(`<a class="link-btn" data-detail="${t.id}">详情</a>`);
   return `<tr class="${rowCls}" data-row="${t.id}" data-prio="${hi ? 'hi' : 'n'}" ${draggable ? 'draggable="true"' : ''}>
     ${typeof qsRowCell === 'function' ? qsRowCell(t) : ''}<td><span class="q-pos">${draggable ? '<span class="v2-drag" title="拖动排序">⋮⋮</span>' : '<span class="q-nodrag"></span>'}${i + 1}</span></td>

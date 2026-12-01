@@ -51,6 +51,8 @@ const V2_VENDORS = ['Smart', 'Globe', 'Mocean', 'DLink', 'NXLink', 'OneSignal', 
 
 /* 插队 / 占位本期不做（Marvin 2026-11-25，PRD 附录 C.6）：代码保留，开关关闭 */
 const RH_JUMP_RESERVE = false;
+/* 队列页终止本期不做：运营在任务记录终止 */
+const RH_QUEUE_STOP = false;
 
 /* ---- 两维状态（4.4.4） ---- */
 const V2_TASK_STATUS = {
