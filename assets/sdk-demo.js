@@ -231,7 +231,7 @@ function sdRenderCfg() {
         <div class="radio-group"><label><input type="radio" name="cfTiming" value="立即" ${c.timing === '立即' ? 'checked' : ''}>立即</label>
           <label><input type="radio" name="cfTiming" value="定时" ${c.timing === '定时' ? 'checked' : ''}>定时</label></div>
         ${c.timing === '定时' ? `<input class="input" type="datetime-local" id="cfTime" value="${c.time}">` : ''}
-        ${hasPerm('reserve') ? `<span class="sd-reserve" title="定时任务到点自动插队（6.5.5）"><label class="v2-switch"><input type="checkbox" id="cfReserve" ${c.reserve ? 'checked' : ''} ${c.timing === '定时' ? '' : 'disabled'}><span></span></label>到点占位</span>` : ''}
+        ${RH_JUMP_RESERVE && hasPerm('reserve') ? `<span class="sd-reserve" title="定时任务到点自动插队（6.5.5）"><label class="v2-switch"><input type="checkbox" id="cfReserve" ${c.reserve ? 'checked' : ''} ${c.timing === '定时' ? '' : 'disabled'}><span></span></label>到点占位</span>` : ''}
       </div>
       <label></label><div id="cfEta"></div>` : `<label>人群 / 时间</label><div class="v2-hint" style="padding-top:6px">由上游调用时传入（用户 ID 列表或人群包、立即或定时）；如需到点占位，在触达中心「队列管理 → 计划占位」按星灵计划 ID 配置</div>`}
     </div>`;

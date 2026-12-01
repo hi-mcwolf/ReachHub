@@ -50,7 +50,7 @@ function trStatusCell(t) {
   if (t.status === 'stopped' && t.approval === 'rejected') sub = '<span class="tr-sub danger">审批拒绝</span>';
   else if (t.status === 'stopped' || t.status === 'failed') sub = `<span class="tr-sub" title="${esc(t.stopReason || '人工终止')}">${esc((t.stopReason || '人工终止').split('：')[0])}</span>`;
   if (trPendingVersion(t)) sub += '<span class="tr-sub warn">内容变更待审批</span>';
-  if (t.reserve && t.status === 'pending' && hasPerm('queue')) sub += `<span class="tr-sub">到点占位 ${esc(String(t.sched).slice(-5))}</span>`;
+  if (RH_JUMP_RESERVE && t.reserve && t.status === 'pending' && hasPerm('queue')) sub += `<span class="tr-sub">到点占位 ${esc(String(t.sched).slice(-5))}</span>`;
   return `${v2Tag(V2_TASK_STATUS, t.status)}${sub}`;
 }
 
@@ -511,6 +511,7 @@ function trReserveBlock(t) {
   return '';
 }
 function trReserveItem(t) {
+  if (!RH_JUMP_RESERVE) return '';
   if (!hasPerm('queue') || t.source !== '手动' || TR_TERMINAL.includes(t.status) || !['pending'].includes(t.status)) return '';
   const block = trReserveBlock(t);
   const act = t.reserve ? 'unreserve' : 'reserve';
@@ -830,7 +831,7 @@ function openTaskDetail(id) {
   const p = V2_PRODUCT_LINES.find(x => x.siteId === t.site);
   const routeText = t.routes.map(r => [r.channel + (r.sub ? ' · ' + r.sub : ''), r.vendor, r.account, r.sender].filter(Boolean).join(' / ')).join('<br>');
   const stopRow = (t.status === 'stopped' || t.status === 'failed') ? trDesc(t.status === 'failed' ? '失败原因' : '终止原因', esc(t.stopReason || '人工终止')) : '';
-  const reserveRow = hasPerm('queue') && t.reserve ? trDesc('到点占位', '<span class="tag tag-primary">开</span>') : '';
+  const reserveRow = RH_JUMP_RESERVE && hasPerm('queue') && t.reserve ? trDesc('到点占位', '<span class="tag tag-primary">开</span>') : '';
 
   const body = document.getElementById('taskDetailBody');
   body.classList.add('drawer-body--split');

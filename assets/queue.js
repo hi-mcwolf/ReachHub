@@ -20,7 +20,7 @@ const QUEUE_LIVE = {
 const QUEUE_EXPIRE = { T20260713007: '18:10' };
 /* 演示视角的「队列管理」业务线范围（6.11.2：通道管理员按所辖业务线） */
 const QUEUE_BL_SCOPE = { channel: ['BP'], admin: null };
-const QUEUE_ACTIONS = ['排序', '插队', '取消插队', '切换供应商', '切回', '占位设置', '占位取消', '计划占位设置', '计划占位取消', '占位生效', '终止'];
+const QUEUE_ACTIONS = RH_JUMP_RESERVE ? ['排序', '插队', '取消插队', '切换供应商', '切回', '占位设置', '占位取消', '计划占位设置', '计划占位取消', '占位生效', '终止'] : ['排序', '切换供应商', '切回', '终止'];
 const QUEUE_STATUS_TAG = {
   正常: 'tag-success', 拥堵: 'tag-danger', /* 队列状态只有两种（Marvin 2026-11-12）；停用账号不列出 */
 };
@@ -73,7 +73,7 @@ function qInit() {
     if (!['sending', 'queued', 'pending'].includes(t.status)) return;
     const ready = /^\d{1,2}:\d{2}$/.test(t.sched) ? qHmToSec(t.sched) : 0;
     t.qReady = ready; t.qSeq = ready; t.qPrio = '普通'; t.qHighAt = null;
-    if (t.reserve) t.qReserve = true;
+    if (t.reserve && RH_JUMP_RESERVE) t.qReserve = true;
   });
   const at = (d, hms) => `${d} ${hms}`;
   QS.audit = [
@@ -83,7 +83,8 @@ function qInit() {
     { time: at('2026-07-11', '19:42:10'), op: QUEUE_ME, action: '终止', queue: 'BP-01', task: 'T20260711008', change: '发送中 → 已终止', affected: '', reason: '活动提前结束' },
     { time: at('2026-07-10', '09:00:00'), op: 'jay@', action: '调度开关', queue: 'BP-02', task: '', change: '任务级调度 关 → 开', affected: '', reason: '二期切换' },
     { time: at('2026-06-20', '11:15:00'), op: 'jay@', action: '插队', queue: 'BP-01', task: 'T20260711008', change: '位置 3 → 1；优先级 普通 → 高', affected: 'T20260710004', reason: '' },
-  ];
+    { time: at(QUEUE_TODAY, '14:05:30'), op: QUEUE_ME, action: '排序', queue: 'BP-01', task: 'T20260713007', change: '位置 3 → 2', affected: 'T20260713005', reason: '' },
+  ].filter(x => RH_JUMP_RESERVE || QUEUE_ACTIONS.includes(x.action) || ['参数变更', '调度开关'].includes(x.action));
 }
 
 function qMode(a) {
@@ -327,10 +328,10 @@ function qRenderBoard() {
           <thead><tr><th>通道</th><th>供应商</th><th>账号</th><th>业务线</th><th>状态 ${tipIcon('只分正常 / 拥堵。拥堵 = 预计清空 > 2 小时，或利用率 > 90% 持续 15 分钟；原因显示在状态下方')}</th>
             <th class="v2-num">吞吐 / 上限（条/秒）${tipIcon('近 1 分钟实际提交速率 / 供应商档案 TPS 上限')}</th><th>利用率</th>
             <th class="v2-num">队列深度 ${tipIcon('该队列全部任务待发送表剩余之和（不含缓冲）')}</th>
-            <th>预计清空 ${tipIcon('队列深度 ÷ 有效吞吐')}</th><th>发送中 / 待发送 / 占位</th><th>操作</th></tr></thead>
+            <th>预计清空 ${tipIcon('队列深度 ÷ 有效吞吐')}</th><th>${RH_JUMP_RESERVE ? '发送中 / 待发送 / 占位' : '发送中 / 待发送'}</th><th>操作</th></tr></thead>
           <tbody>${rows.length ? rows.map(({ a, s }) => {
             const cls = s.status === '拥堵' ? 'v2-row-danger' : '';
-            const cnt = s.mode === 'otp' ? `OTP 独立 · 排队 P95 ${s.p95}` : s.mode === 'legacy' ? '-' : `${s.counts.sending} / ${s.counts.queued} / ${s.counts.reserve}`;
+            const cnt = s.mode === 'otp' ? `OTP 独立 · 排队 P95 ${s.p95}` : s.mode === 'legacy' ? '-' : (RH_JUMP_RESERVE ? `${s.counts.sending} / ${s.counts.queued} / ${s.counts.reserve}` : `${s.counts.sending} / ${s.counts.queued}`);
             const opLabel = s.mode === 'tasklevel' ? '查看队列' : '查看';
             return `<tr class="${cls}"><td>${a.channel}</td><td>${a.vendor}</td>
               <td><a class="link-btn" href="#queue/${a.id}">${a.id}</a></td><td>${a.bl}</td><td>${qStatusTag(s.status, s.reason)}</td>
@@ -391,14 +392,14 @@ function qRenderDetail(acctId) {
         ${typeof qsToolbarHtml === 'function' ? qsToolbarHtml(a) : ''}</div>
       <div class="table-scroll">
         <table class="table stats-table q-table">
-          <thead><tr>${typeof qsHeadCell === 'function' ? qsHeadCell(a) : ''}<th>位置</th><th>任务</th><th>产品线</th><th>来源 / 创建人</th><th>任务状态</th><th>优先级</th>
+          <thead><tr>${typeof qsHeadCell === 'function' ? qsHeadCell(a) : ''}<th>位置</th><th>任务</th><th>产品线</th><th>来源 / 创建人</th><th>任务状态</th>${RH_JUMP_RESERVE ? '<th>优先级</th>' : ''}
             <th class="v2-num">份额 ${tipIcon('发送中任务近 1 分钟实际获得额度占比')}</th><th class="v2-num">剩余 / 目标</th><th>计划时间</th><th>预计开始</th><th>预计完成</th><th>操作</th></tr></thead>
-          <tbody id="qTaskBody">${sim.order.length ? sim.order.map((t, i) => qTaskRow(t, i, sim)).join('') : '<tr><td colspan="13" class="q-empty">队列为空</td></tr>'}</tbody>
+          <tbody id="qTaskBody">${sim.order.length ? sim.order.map((t, i) => qTaskRow(t, i, sim)).join('') : `<tr><td colspan="${RH_JUMP_RESERVE ? 13 : 12}" class="q-empty">队列为空</td></tr>`}</tbody>
         </table>
       </div>
       ${hasNormalQueued && sim.order.some(t => t.qPrio === '高') ? '<div class="v2-hint" style="margin-top:8px">高优任务按插队 / 占位生效时间先后排列，不可在高优任务之间拖动排序。</div>' : ''}
     </section>
-    <section class="card table-card">
+    ${RH_JUMP_RESERVE ? '' : '<!--'}<section class="card table-card">
       <div class="table-card-head"><h4 class="card-title">占位预约 <span class="q-sub">到点自动插队</span></h4></div>
       ${conflictIds.size ? '<div class="v2-callout warn" style="margin-bottom:12px"><i data-lucide="alert-triangle"></i><div>同一时段（±30 分钟）存在多个占位，按计划时间、创建时间先后生效。</div></div>' : ''}
       <table class="table stats-table">
@@ -409,14 +410,14 @@ function qRenderDetail(acctId) {
             <td><a class="link-btn link-btn-danger" data-unreserve="${t.id}">取消占位</a></td></tr>`).join('')
           : '<tr><td colspan="7" class="q-empty">暂无占位预约</td></tr>'}</tbody>
       </table>
-    </section>
-    ${typeof qpSectionHtml === 'function' ? qpSectionHtml(a) : ''}`;
+    </section>${RH_JUMP_RESERVE ? '' : '-->'}
+    ${RH_JUMP_RESERVE && typeof qpSectionHtml === 'function' ? qpSectionHtml(a) : ''}`;
   qBindDetailCommon(host, acctId);
   host.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => qJump(a, b.dataset.jump)));
   host.querySelectorAll('[data-unjump]').forEach(b => b.addEventListener('click', () => qUnjump(a, b.dataset.unjump)));
   host.querySelectorAll('[data-stop]').forEach(b => b.addEventListener('click', () => qTerminate(a, b.dataset.stop)));
   host.querySelectorAll('[data-unreserve]').forEach(b => b.addEventListener('click', () => qUnreserve(a, b.dataset.unreserve)));
-  if (typeof qpBind === 'function') qpBind(host, a);
+  if (RH_JUMP_RESERVE && typeof qpBind === 'function') qpBind(host, a);
   if (typeof qsBind === 'function') qsBind(host, a);
   qBindDrag(host, a);
 }
@@ -437,8 +438,8 @@ function qTaskRow(t, i, sim) {
   if (ex) exHtml = r.expired ? `<span class="q-expire">最晚发出 ${ex}</span><span class="q-expire">预计 ${fmtN(r.expired)} 条过期</span>` : `<span class="q-expire ok">最晚发出 ${ex}</span>`;
   const rowCls = hi ? 'v2-row-hi' : r.expired ? 'v2-row-warn' : '';
   const ops = [];
-  if (!hi && i > 0) ops.push(`<a class="link-btn" data-jump="${t.id}">插队</a>`);
-  if (hi) ops.push(`<a class="link-btn" data-unjump="${t.id}">取消插队</a>`);
+  if (RH_JUMP_RESERVE && !hi && i > 0) ops.push(`<a class="link-btn" data-jump="${t.id}">插队</a>`);
+  if (RH_JUMP_RESERVE && hi) ops.push(`<a class="link-btn" data-unjump="${t.id}">取消插队</a>`);
   if (typeof qsRowOps === 'function') ops.push(...qsRowOps(t));
   ops.push(`<a class="link-btn link-btn-danger" data-stop="${t.id}">终止</a>`);
   ops.push(`<a class="link-btn" data-detail="${t.id}">详情</a>`);
@@ -446,7 +447,7 @@ function qTaskRow(t, i, sim) {
     ${typeof qsRowCell === 'function' ? qsRowCell(t) : ''}<td><span class="q-pos">${draggable ? '<span class="v2-drag" title="拖动排序">⋮⋮</span>' : '<span class="q-nodrag"></span>'}${i + 1}</span></td>
     <td class="q-wrap q-name"><a class="link-btn" data-detail="${t.id}" title="${t.id}">${qShortId(t.id)} ${esc(t.name)}</a></td>
     <td>${plName(t.site)}</td><td class="q-wrap q-src">${esc(src)}</td><td>${v2Tag(V2_TASK_STATUS, t.status)}</td>
-    <td>${hi ? '<span class="v2-prio-high">高</span>' : '普通'}</td>
+    ${RH_JUMP_RESERVE ? `<td>${hi ? '<span class="v2-prio-high">高</span>' : '普通'}</td>` : ''}
     <td class="v2-num">${share}</td>
     <td class="v2-num">${fmtN(Math.round(t.remaining))} / ${fmtN(t.target)}</td>
     <td>${/^\d/.test(t.sched) ? t.sched : '立即'}</td><td>${start}</td>
@@ -781,7 +782,7 @@ function qToggleSched(cb) {
     title: want ? '开启任务级调度' : '关闭任务级调度',
     danger: !want,
     body: want
-      ? `<div>开启后 ${qQueueName(a)} 切为任务级调度：任务按优先级与排队序号分批注入，可排序 / 插队 / 占位。</div>${qReasonField(false)}`
+      ? `<div>开启后 ${qQueueName(a)} 切为任务级调度：任务按优先级与排队序号分批注入，可排序 / 切换供应商 / 终止。</div>${qReasonField(false)}`
       : `<div class="v2-callout warn"><i data-lucide="alert-triangle"></i><div>关闭后 ${qQueueName(a)} 回到「任务启动全量入队」的现状，队列详情变为只读，排序 / 插队 / 占位不再生效。</div></div>${qReasonField(false)}`,
     okText: want ? '确认开启' : '确认关闭',
     onOk: root => {

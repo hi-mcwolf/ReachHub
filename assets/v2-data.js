@@ -49,6 +49,9 @@ const V2_ACCOUNTS = [
 const V2_SENDER_PL = { BPGROWTH: ['bp-growth'], BPPLATFORM: ['bp-poc'], BPCONTENT: ['bp-coc'], BPVIP: ['bp-vip'], GAMEZONE: ['gamezone'], ARENAPLUS: ['arenaplus'] };
 const V2_VENDORS = ['Smart', 'Globe', 'Mocean', 'DLink', 'NXLink', 'OneSignal', 'Engagement Lab', 'PTX', 'Viber', 'Infobip', 'Meta'];
 
+/* 插队 / 占位本期不做（Marvin 2026-11-25，PRD 附录 C.6）：代码保留，开关关闭 */
+const RH_JUMP_RESERVE = false;
+
 /* ---- 两维状态（4.4.4） ---- */
 const V2_TASK_STATUS = {
   pending:  { label: '待发送', cls: 'tag-info' },

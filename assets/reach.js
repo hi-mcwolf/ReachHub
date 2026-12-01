@@ -229,6 +229,7 @@ function rhConflictText(info) {
 }
 function renderReserveField() {
   const field = document.getElementById('ntReserveField');
+  if (!RH_JUMP_RESERVE) { if (field) field.hidden = true; return; }
   if (!field || !draft) return;
   const chs = draft.channels.filter(c => draft.perChannel[c]?.timing?.type === 'scheduled');
   const visible = typeof hasPerm === 'function' && hasPerm('queue') && !isSystemTask() && chs.length > 0;
@@ -257,6 +258,7 @@ function renderReserveField() {
   refreshIcons();
 }
 function rhActiveReserves() {
+  if (!RH_JUMP_RESERVE) return [];
   if (!draft?.reserve || !hasPerm('queue')) return [];
   return draft.channels.filter(c => draft.reserve[c] && draft.perChannel[c]?.timing?.type === 'scheduled')
     .map(c => ({ c, info: rhReserveInfo(c) })).filter(r => r.info.enabled);

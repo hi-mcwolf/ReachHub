@@ -260,7 +260,7 @@ function stSaveAccount(a, body) {
   };
   if (a && a.sched && next.sched === false && a.channel === 'SMS') {
     v2Modal({ title: '关闭任务级调度', danger: true, okText: '确认关闭',
-      body: `<div class="v2-callout warn"><i data-lucide="alert-triangle"></i><div>关闭后账号「${esc(a.id)}」回到任务启动全量入队的现状：排序 / 插队 / 占位、发送中改文案对该账号不可用；ETA 改为按队列深度估算。</div></div>`,
+      body: `<div class="v2-callout warn"><i data-lucide="alert-triangle"></i><div>关闭后账号「${esc(a.id)}」回到任务启动全量入队的现状：排序、发送中改文案对该账号不可用；ETA 改为按队列深度估算。</div></div>`,
       onOk: commit });
   } else commit();
 }
