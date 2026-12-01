@@ -610,7 +610,7 @@ const ST_USER_SITES = {
   'marvin@': ST_ALL_SITES, 'ken@': ST_ALL_BP, 'lily@': ['bp-growth', 'bp-poc', 'bp-vip'], 'ann@': ['bp-coc', 'gamezone', 'arenaplus'],
   'jay@': ['bp-growth', 'gamezone', 'arenaplus'], 'mia@': ['bp-growth'], 'leo@': ['gamezone'],
 };
-const ST_APPLIES = ['任务', '模板', '内容变更'];
+const ST_APPLIES = RH_EDIT_CONTENT ? ['任务', '模板', '内容变更'] : ['任务', '模板'];
 const ST_APPROVERS = [
   { kind: '用户', applicant: 'lily@', sites: ['bp-growth'], approvers: ['marvin@', 'ken@'], applies: ['任务', '模板'], status: '启用', updater: ST_ME, updated: '2026-11-10 15:00' },
   { kind: '接入方', applicant: '星灵', sites: ['*'], approvers: ['lily@'], applies: ['任务'], status: '启用', updater: ST_ME, updated: '2026-11-09 10:30' },
@@ -619,7 +619,8 @@ const ST_APPROVERS = [
   { kind: '用户', applicant: 'ann@', sites: ['gamezone', 'arenaplus'], approvers: ['jay@'], applies: ['任务', '模板'], status: '启用', updater: ST_ME, updated: '2026-11-07 09:50' },
   { kind: '接入方', applicant: '风控平台', sites: ['bp-growth'], approvers: ['marvin@', 'mia@'], applies: ['任务'], status: '启用', updater: ST_ME, updated: '2026-11-06 16:00' },
   { kind: '用户', applicant: 'ken@', sites: ['*'], approvers: ['marvin@'], applies: ['任务', '模板', '内容变更'], status: '停用', updater: ST_ME, updated: '2026-10-29 10:00' },
-];
+].filter(r => r.kind !== '接入方') /* 接入方任务由上游审批（D29） */
+  .map(r => Object.assign(r, { applies: r.applies.filter(x => ST_APPLIES.includes(x)) }));
 const stApprState = { f: {}, applied: {} };
 function stApplicantSites(kind, name) {
   if (kind === '接入方') { const app = V2_APPS.find(x => x.name === name); return app ? V2_PRODUCT_LINES.filter(p => app.bls.includes(p.bl) && p.status === '启用').map(p => p.siteId) : []; }
@@ -671,10 +672,10 @@ function stOpenApprForm(r) {
   v2Modal({
     title: r ? '编辑审批人配置' : '新建审批人配置', width: 660, okText: '保存',
     body: `<div class="v2-form" id="stApprForm">
-      ${stRow('申请人', `<div class="st-inline"><select class="select" name="kind" style="width:110px;flex:none">${stOpts(['用户', '接入方'], v.kind)}</select><select class="select" name="applicant"></select></div>`, { req: true, name: 'applicant', hint: '选择用户或接入方；接入方的审批人配置与 6.7.2「审批人」同一份数据' })}
+      ${stRow('申请人', `<div class="st-inline"><select class="select" name="kind" style="width:110px;flex:none">${stOpts(['用户'], v.kind)}</select><select class="select" name="applicant"></select></div>`, { req: true, name: 'applicant', hint: '选择用户或接入方；接入方的审批人配置与 6.7.2「审批人」同一份数据' })}
       ${stRow('产品线范围', `<div id="stApprSites"></div>`, { req: true, name: 'sites', hint: '申请人数据权限内 site id；申请人在不同产品线可配不同审批人' })}
       ${stRow('审批人', stMulti('approvers', ST_USERS.map(u => ({ v: u, l: u })), v.approvers), { req: true, name: 'approvers', hint: '任一通过即通过；审批人需有对应产品线数据权限' })}
-      ${stRow('适用对象', stMulti('applies', ST_APPLIES.map(x => ({ v: x, l: x })), v.applies), { req: true, name: 'applies', hint: '内容变更 = 发送中改文案（6.10.2）' })}
+      ${stRow('适用对象', stMulti('applies', ST_APPLIES.map(x => ({ v: x, l: x })), v.applies), { req: true, name: 'applies', hint: '任务 / 模板提交时的审批人' })}
       ${stRow('状态', `<div class="v2-flex">${stSwitch('status', v.status === '启用')}<span class="v2-hint">启用</span></div>`, { req: true })}
     </div>`,
     onOk: root => {

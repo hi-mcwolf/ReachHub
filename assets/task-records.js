@@ -49,7 +49,7 @@ function trStatusCell(t) {
   if (t.status === 'pending' && t.approval === 'pending') sub = '<span class="tr-sub warn">待审批</span>';
   if (t.status === 'stopped' && t.approval === 'rejected') sub = '<span class="tr-sub danger">审批拒绝</span>';
   else if (t.status === 'stopped' || t.status === 'failed') sub = `<span class="tr-sub" title="${esc(t.stopReason || '人工终止')}">${esc((t.stopReason || '人工终止').split('：')[0])}</span>`;
-  if (trPendingVersion(t)) sub += '<span class="tr-sub warn">内容变更待审批</span>';
+  if (RH_EDIT_CONTENT && trPendingVersion(t)) sub += '<span class="tr-sub warn">内容变更待审批</span>';
   if (RH_JUMP_RESERVE && t.reserve && t.status === 'pending' && hasPerm('queue')) sub += `<span class="tr-sub">到点占位 ${esc(String(t.sched).slice(-5))}</span>`;
   return `${v2Tag(V2_TASK_STATUS, t.status)}${sub}`;
 }
@@ -389,7 +389,7 @@ function renderTable() {
            <button class="link-btn link-btn-danger" data-act="reject" data-id="${t.id}">拒绝</button>`
         : '';
       const block = trEditBlockReason(t);
-      const editItem = TR_TERMINAL.includes(t.status) ? ''
+      const editItem = !RH_EDIT_CONTENT || TR_TERMINAL.includes(t.status) ? ''
         : `<button class="more-item${block ? ' more-disabled' : ''}" data-act="edit" data-id="${t.id}" title="${esc(block)}">编辑内容</button>`;
       const endItem = t.status === 'stopped'
         ? `<button class="more-item" data-act="change" data-id="${t.id}">变更</button>`
@@ -796,6 +796,7 @@ const TR_VER_STATE = {
 };
 
 function trVersionsHtml(t) {
+  if (!RH_EDIT_CONTENT) return '';
   const list = [...t.versions].reverse();
   return `<div class="tr-versions">
     <div class="pane-caption">版本记录（${t.versions.length}）</div>
@@ -894,7 +895,7 @@ function renderTaskDetailFooter(t) {
   const footer = document.getElementById('taskDetailFooter');
   if (!footer) return;
   const block = trEditBlockReason(t);
-  const editBtn = TR_TERMINAL.includes(t.status) ? ''
+  const editBtn = !RH_EDIT_CONTENT || TR_TERMINAL.includes(t.status) ? ''
     : `<button class="btn btn-outline" id="detailEditContent" ${block ? `title="${esc(block)}" style="opacity:.5"` : ''}>编辑内容</button>`;
   if (t.approval === 'pending') {
     footer.innerHTML = `

@@ -66,6 +66,7 @@ APPROVAL_RECORDS.forEach(a => {
   a.source = a.source || (a.taskType === '系统调用' ? 'API' : '手动');
 });
 
+if (!RH_EDIT_CONTENT) APPROVAL_RECORDS = APPROVAL_RECORDS.filter(a => a.bizType !== '内容变更');
 let filtered = [...APPROVAL_RECORDS];
 let page = 1;
 const PAGE_SIZE = 10;

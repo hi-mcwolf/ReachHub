@@ -53,6 +53,8 @@ const V2_VENDORS = ['Smart', 'Globe', 'Mocean', 'DLink', 'NXLink', 'OneSignal', 
 const RH_JUMP_RESERVE = false;
 /* 队列页终止本期不做：运营在任务记录终止 */
 const RH_QUEUE_STOP = false;
+/* 发送中改文案 / 内容版本记录本期不做：改文案走终止 + 变更（Marvin 2026-11-25，D32） */
+const RH_EDIT_CONTENT = false;
 
 /* ---- 两维状态（4.4.4） ---- */
 const V2_TASK_STATUS = {
