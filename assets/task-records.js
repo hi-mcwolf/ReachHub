@@ -865,7 +865,6 @@ function openTaskDetail(id) {
         ${trDesc('发送对象', `${esc(t.audience)}（${fmtN(t.target)} 人）`)}
         ${trDesc('发送时机', esc(t.timing))}
         ${trDesc('通道', routeText)}
-        ${trDesc('模板', esc(fmt(trActiveVersion(t).template)))}
         ${trDesc('内容配置方式', t.contentMode)}
         ${t.source === 'API' ? trDesc('任务code', fmt(t.taskCode)) : ''}
         ${trDesc('活动 ID', fmt(t.activityId))}

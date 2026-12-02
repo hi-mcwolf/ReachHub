@@ -116,7 +116,7 @@ function apPrecheck(req) {
   const hints = [];
   const text = req.content || (AP_TPLS.find(t => t.code === req.tpl) || {}).content || '';
   if (req.channels.includes('SMS') && text.length > 160) hints.push({ lv: 'mid', item: '长度', msg: `短信内容 ${text.length} 字，超过 160（将按多条计费）` });
-  if (req.tpl === 'TPL-SMS-0012') hints.push({ lv: 'tip', item: '重复内容', msg: '24 小时内已向相同用户发送同一模板：重复用户 1,024 人（占 8.0%）' });
+  if (req.tpl === 'TPL-SMS-0012') hints.push({ lv: 'tip', item: '重复内容', msg: '24 小时内已向相同用户发送相同内容：重复用户 1,024 人（占 8.0%）' });
   AP_SENSITIVE.forEach(w => { if (text.toLowerCase().includes(w.toLowerCase())) hints.push({ lv: 'strong', item: '敏感词', msg: `命中一期敏感词「${w}」，该消息发送时将失败` }); });
   if (req.channels.includes('邮件')) {
     const low = text.toLowerCase();
@@ -628,7 +628,7 @@ function apRenderDocs() {
       ${t(['查询', '返回'], [['按任务 ID / Out Id 查任务', '任务状态、审批状态与审批人、预计开始 / 完成、执行统计（同 6.3.2 漏斗口径）'], ['按消息 ID / Out Id 查消息', '消息状态、失败分类与原始码、提交 / 回执时间、最终供应商'], ['按任务查失败明细', '分页返回失败消息（同 6.3.3 导出字段）']])}
     </div>
     <div data-docpane="pre" hidden>
-      ${t(['检查项', '规则', '本期'], [['重复内容', '同一用户 + 同一通道 + 同一模板（或渲染后文本一致）24 小时内已发送 → 提示重复用户数与占比', 'P0'], ['长度', '按通道限制（短信 ≤ 160，变量按变量元数据最大长度估算）', 'P0'],
+      ${t(['检查项', '规则', '本期'], [['重复内容', '同一用户 + 同一通道 + 渲染后文本一致24 小时内已发送 → 提示重复用户数与占比', 'P0'], ['长度', '按通道限制（短信 ≤ 160，变量按变量元数据最大长度估算）', 'P0'],
         ['敏感词', '命中一期敏感词库 → 提示命中词', 'P0'], ['邮件规则包', '促销词 / 图文比例 / Footer（6.9）', 'P0（邮件通道）'], ['频控预估', '本次人群预计被频控拦截的比例', 'P1'], ['黑名单 / DND / DNC 预估', '命中比例', 'P1'], ['配额余量', '接入方日配额、产品线额度', 'P1']])}
       <p class="v2-hint" style="margin-top:8px">预检可单独调用（配置阶段提示），也随发送调用一并返回；结果只提示不阻断。</p>
     </div>

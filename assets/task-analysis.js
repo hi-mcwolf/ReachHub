@@ -1,6 +1,6 @@
 /* 任务分析（PRD 6.3.3）+ AI 失败诊断（6.3.4，P1）
  * 漏斗口径 = 4.4.5 恒等式（v2Funnel）；失败 = 已拦截 + 提交失败 + 未送达 + 已过期 + 无回执。
- * 模板、创建日期、供应商拆分、号段前缀、模板历史均为演示数据。 */
+ * 创建日期、供应商拆分、号段前缀、同产品线同通道历史均为演示数据。模板不与任务关联（D33），不参与筛选与对比。 */
 
 const TA_TODAY = '2026-07-13';
 const TA_MAX_TASKS = 20;
@@ -100,7 +100,7 @@ function taTasksForCond() {
   const pls = TA.ms.pl.get(); const chs = TA.ms.ch.get(); const tpls = TA.ms.tpl.get();
   return V2_TASKS.filter(t => {
     const m = taMeta(t);
-    return m.created >= from && m.created <= to && (!pls.length || pls.includes(t.site)) && (!chs.length || chs.includes(t.channel)) && (!tpls.length || tpls.includes(m.tpl));
+    return m.created >= from && m.created <= to && (!pls.length || pls.includes(t.site)) && (!chs.length || chs.includes(t.channel)) ;
   }).map(t => t.id);
 }
 function taActTaskIds(act) { return V2_TASKS.filter(t => t.activity === act).map(t => t.id); }
@@ -275,33 +275,33 @@ function taOnDimChange(which) {
 }
 
 /* ---- 对比区 ---- */
-function taTplHistory(tpl) {
-  return Array.from({ length: 9 }, (_, i) => ({ id: `${tpl.replace('TPL-', '')}·${String(i + 1).padStart(2, '0')}`, date: `06-${String(2 + i * 3).padStart(2, '0')}`, rate: 95.7 + faRand(tpl + i) * 1.4 }));
+function taPeerHistory(key) {
+  return Array.from({ length: 10 }, (_, i) => ({ id: `${key}·${String(i + 1).padStart(2, '0')}`, date: `06-${String(2 + i * 3).padStart(2, '0')}`, rate: 95.7 + faRand(key + i) * 1.4 }));
 }
 function taCompareInfo() {
   const tasks = taScopeTasks(); const f = taSumFunnel(tasks); const cur = taRate.del(f);
-  const tpls = [...new Set(tasks.map(t => taMeta(t).tpl))];
-  if (tpls.length === 1 && cur != null) {
-    const hist = taTplHistory(tpls[0]); const mean = hist.reduce((s, h) => s + h.rate, 0) / hist.length;
-    return { mode: 'tpl', tpl: tpls[0], hist, mean, cur, f };
+  const keys = [...new Set(tasks.map(t => `${t.site}|${t.channel}`))];
+  if (keys.length === 1 && cur != null) {
+    const hist = taPeerHistory(keys[0]); const mean = hist.reduce((s, h) => s + h.rate, 0) / hist.length;
+    return { mode: 'peer', key: keys[0], site: tasks[0].site, channel: tasks[0].channel, hist, mean, cur, f };
   }
   const chs = [...new Set(tasks.map(t => t.channel))];
   return { mode: 'tasks', cur, f, mean: chs.length === 1 ? TA_CH_MEAN[chs[0]] : null, meanLabel: chs.length === 1 ? `近 30 天 ${chs[0]} 均值` : '' };
 }
 function taRenderCompare() {
   const info = taCompareInfo(); const box = document.getElementById('taCmpMain');
-  if (info.mode === 'tpl') {
+  if (info.mode === 'peer') {
     const diff = info.cur - info.mean; const bad = diff <= -2;
     const vals = info.hist.map(h => h.rate).concat(info.cur); const labels = info.hist.map(h => h.date).concat('本次');
     const max = Math.max(...vals); const min = Math.min(...vals) - 3;
-    box.innerHTML = `<b class="ta-sub-title">同模板近 10 次任务 送达率趋势</b> <span class="v2-hint">${esc(info.tpl)} ${esc(TA_TEMPLATES[info.tpl] || '')}</span>
+    box.innerHTML = `<b class="ta-sub-title">同产品线同通道近 10 个已完成任务 送达率趋势</b> <span class="v2-hint">${esc(plName(info.site))} · ${esc(info.channel)}</span>
       <div class="ta-spark">${vals.map((v, i) => `<div class="ta-spark-col${i === vals.length - 1 ? (bad ? ' cur bad' : ' cur') : ''}" title="${esc(labels[i])}：${v.toFixed(1)}%"><span>${v.toFixed(1)}</span><i style="height:${((v - min) / (max - min) * 90 + 10).toFixed(0)}%"></i><em>${esc(labels[i])}</em></div>`).join('')}</div>
       <div class="ta-cmp-line">本次 <b class="${bad ? 'text-danger' : ''}">${info.cur.toFixed(1)}%</b> ${diff < 0 ? '↓ 低于' : '↑ 高于'}均值 ${info.mean.toFixed(1)}%（${diff >= 0 ? '+' : ''}${diff.toFixed(1)} 个百分点）${bad ? ' <span class="tag tag-danger">低于均值 2 个百分点以上</span>' : ''}</div>`;
-    document.getElementById('taCmpTitle').textContent = '对比 · 同模板历史';
+    document.getElementById('taCmpTitle').textContent = '对比 · 同产品线同通道历史';
   } else {
     const tasks = taScopeTasks();
     const rows = tasks.map(t => { const r = taRate.del(taFunnel(t)); return { label: taTaskLabel(t.id), value: r || 0, text: taPctTxt(r), cls: r == null ? 'gray' : '' }; });
-    box.innerHTML = `<b class="ta-sub-title">范围内各任务送达率</b> <span class="v2-hint">范围内任务模板不一致，展示各任务对比</span>
+    box.innerHTML = `<b class="ta-sub-title">范围内各任务送达率</b> <span class="v2-hint">范围内任务的产品线或通道不一致，展示各任务对比</span>
       <div style="margin-top:12px">${faBarList(rows, 100)}</div>
       <div class="ta-cmp-line">合计 <b>${taPctTxt(info.cur)}</b>${info.mean != null && info.cur != null ? `，${info.meanLabel} ${info.mean.toFixed(1)}%` : ''}</div>`;
     document.getElementById('taCmpTitle').textContent = '对比 · 范围内任务';
@@ -351,14 +351,14 @@ function taDiagnose() {
   const [vendor, cat] = top[0][0].split('|'); const info = taCompareInfo();
   const share = top[0][1] / vendorFail * 100;
   const diff = info.mean != null && info.cur != null ? info.cur - info.mean : null;
-  const diffTxt = diff == null ? '' : `，送达率${diff < 0 ? '低于' : '高于'}${info.mode === 'tpl' ? '模板' : '同通道'}均值${Math.abs(diff).toFixed(1)}个点`;
+  const diffTxt = diff == null ? '' : `，送达率${diff < 0 ? '低于' : '高于'}${info.mode === 'peer' ? '同产品线同通道' : '同通道'}均值${Math.abs(diff).toFixed(1)}个点`;
   let text = `主因：${vendor}「${cat}」占供应商侧失败${share.toFixed(0)}%${diffTxt}；建议${faCat(cat).action}。`;
   if (text.length > 60) text = `主因：${vendor}「${cat}」占${share.toFixed(0)}%${diffTxt}；建议${faCat(cat).action}。`.slice(0, 60);
   return { text, basis: [
     ['范围内失败总数', fmtN(total)], ['其中供应商侧失败（提交失败 + 未送达 + 无回执）', fmtN(vendorFail)],
     ['主因组合', `${vendor} × ${cat}：${fmtN(top[0][1])}（${share.toFixed(1)}%）`],
     ['第二组合', top[1] ? `${top[1][0].replace('|', ' × ')}：${fmtN(top[1][1])}（${(top[1][1] / vendorFail * 100).toFixed(1)}%）` : '-'],
-    ['本次送达率', taPctTxt(info.cur)], [info.mode === 'tpl' ? '同模板近 9 次均值' : (info.meanLabel || '历史均值'), info.mean != null ? info.mean.toFixed(1) + '%' : '-'],
+    ['本次送达率', taPctTxt(info.cur)], [info.mode === 'peer' ? '同产品线同通道近 10 个任务均值' : (info.meanLabel || '历史均值'), info.mean != null ? info.mean.toFixed(1) + '%' : '-'],
     ['建议动作来源', '失败码映射表（6.1.4）'],
   ] };
 }

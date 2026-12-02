@@ -529,7 +529,7 @@ function sdRenderDetail(id) {
   const row = (lab, v, base, cls = '') => `<div class="v2-fl ${cls}"><span class="lab">${lab}</span><span class="bar"><i style="width:${base ? Math.min(100, v / base * 100).toFixed(1) : 0}%"></i></span><span class="val">${fmtN(v)}</span><span class="rt">${pct(v, base)}</span></div>`;
   const filt = Object.entries(f.filters).filter(([, v]) => v).map(([k, v]) => `${k} ${fmtN(v)}`).join(' · ');
   const failTotal = f.submitFail + f.undelivered + f.expired;
-  const contents = Object.entries(t.contents || {}).map(([ch, p]) => `<div class="v2-flex" style="margin-bottom:4px"><span class="tag tag-gray-outline">${ch}</span><span class="v2-hint">${p.tpl ? `模板 ${p.tpl}` : '自由文案'} · 当前文案版本 v1</span></div>
+  const contents = Object.entries(t.contents || {}).map(([ch, p]) => `<div class="v2-flex" style="margin-bottom:4px"><span class="tag tag-gray-outline">${ch}</span></div>
     <div class="sd-preview">${ch === '邮件' && p.subject ? `<b>主题：</b>${esc(p.subject)}\n` : ''}${esc(p.content)}</div>`).join('<div style="height:10px"></div>');
   document.getElementById('sdDetailBody').innerHTML = `
     <div class="sd-sec"><h4>基础信息</h4><div class="desc-list sd-desc-grid">
@@ -539,7 +539,7 @@ function sdRenderDetail(id) {
     </div></div>
     <div class="sd-sec"><h4>配置信息</h4><div class="desc-list sd-desc-grid">
       ${sdIsSys(t) ? item('人群 / 发送时机', '由上游每次调用时传入') + item('调用次数', `${fmtN(t.calls || 0)}（最近 ${t.lastCall || '-'}）`) : item('人群', `${crowd.name}（预估 ${fmtN(crowd.n)}）`) + item('发送时机', t.sched === '立即' ? '立即' : `定时 ${t.sched}`)}
-      ${item('模板', Object.entries(t.contents || {}).map(([ch, p]) => `${ch}：${p.tpl || '自由文案'}`).join('；') || '-')}${item('创建时间', `${sdFmt(t.createdAt)}`)}
+      ${item('创建时间', `${sdFmt(t.createdAt)}`)}
     </div></div>
     <div class="sd-sec"><h4>内容预览</h4>${contents || '<span class="v2-muted">-</span>'}</div>
     ${sdIsSys(t) ? `<div class="sd-sec"><h4>执行信息</h4><p class="v2-hint">系统调用任务按每次调用生成发送批次：累计调用 ${fmtN(t.calls || 0)} 次、目标 ${fmtN(t.target || 0)}、已提交 ${fmtN(t.sentSum || 0)}；每批的漏斗、预计完成见触达中心「任务记录 → 详情」。</p></div>` : `<div class="sd-sec"><h4>执行信息</h4><div class="v2-funnel">
