@@ -20,7 +20,7 @@ const QUEUE_LIVE = {
 const QUEUE_EXPIRE = { T20260713007: '18:10' };
 /* 演示视角的「队列管理」业务线范围（6.11.2：通道管理员按所辖业务线） */
 const QUEUE_BL_SCOPE = { channel: ['BP'], admin: null };
-const QUEUE_ACTIONS = RH_JUMP_RESERVE ? ['排序', '插队', '取消插队', '切换供应商', '切回', '占位设置', '占位取消', '计划占位设置', '计划占位取消', '占位生效', '终止'] : ['排序', '切换供应商', '切回']; /* 终止在任务记录操作（Marvin 2026-11-25） */
+const QUEUE_ACTIONS = RH_JUMP_RESERVE ? ['排序', '插队', '取消插队', '切换供应商', '切回', '占位设置', '占位取消', '计划占位设置', '计划占位取消', '占位生效', '终止'] : ['切换供应商', '切回']; /* 终止在任务记录操作（Marvin 2026-11-25） */
 const QUEUE_STATUS_TAG = {
   正常: 'tag-success', 拥堵: 'tag-danger', /* 队列状态只有两种（Marvin 2026-11-12）；停用账号不列出 */
 };
@@ -83,7 +83,7 @@ function qInit() {
     { time: at('2026-07-11', '19:42:10'), op: QUEUE_ME, action: '终止', queue: 'BP-01', task: 'T20260711008', change: '发送中 → 已终止', affected: '', reason: '活动提前结束' },
     { time: at('2026-07-10', '09:00:00'), op: 'jay@', action: '调度开关', queue: 'BP-02', task: '', change: '任务级调度 关 → 开', affected: '', reason: '二期切换' },
     { time: at('2026-06-20', '11:15:00'), op: 'jay@', action: '插队', queue: 'BP-01', task: 'T20260711008', change: '位置 3 → 1；优先级 普通 → 高', affected: 'T20260710004', reason: '' },
-    { time: at(QUEUE_TODAY, '14:05:30'), op: QUEUE_ME, action: '排序', queue: 'BP-01', task: 'T20260713007', change: '位置 3 → 2', affected: 'T20260713005', reason: '' },
+    { time: at(QUEUE_TODAY, '14:05:30'), op: QUEUE_ME, action: '切换供应商', queue: 'BP-01', task: 'T20260713005', change: 'Globe · BP-01 → DLink · BP-04，60,000 条', affected: '', reason: 'BP-01 拥堵' },
   ].filter(x => RH_JUMP_RESERVE || QUEUE_ACTIONS.includes(x.action) || ['参数变更', '调度开关'].includes(x.action));
 }
 
@@ -388,7 +388,7 @@ function qRenderDetail(acctId) {
   const hasNormalQueued = sim.order.some(t => t.qPrio !== '高');
   host.innerHTML = head + `
     <section class="card table-card">
-      <div class="table-card-head v2-flex-between"><h4 class="card-title">发送中 / 待发送 <span class="q-sub">按调度顺序，可拖动待发送任务</span></h4>
+      <div class="table-card-head v2-flex-between"><h4 class="card-title">发送中 / 待发送 <span class="q-sub">按调度顺序（就绪时间先后）</span></h4>
         ${typeof qsToolbarHtml === 'function' ? qsToolbarHtml(a) : ''}</div>
       <div class="table-scroll">
         <table class="table stats-table q-table">
@@ -419,7 +419,7 @@ function qRenderDetail(acctId) {
   host.querySelectorAll('[data-unreserve]').forEach(b => b.addEventListener('click', () => qUnreserve(a, b.dataset.unreserve)));
   if (RH_JUMP_RESERVE && typeof qpBind === 'function') qpBind(host, a);
   if (typeof qsBind === 'function') qsBind(host, a);
-  qBindDrag(host, a);
+  if (RH_QUEUE_REORDER) qBindDrag(host, a);
 }
 function qBindDetailCommon(host, acctId) {
   host.querySelector('#qRefresh').addEventListener('click', () => { qRenderDetail(acctId); qRenderClock(); refreshIcons(); showToast('已刷新'); });
@@ -429,7 +429,7 @@ function qBindDetailCommon(host, acctId) {
 function qTaskRow(t, i, sim) {
   const r = sim.res[t.id];
   const hi = t.qPrio === '高';
-  const draggable = !hi && t.status === 'queued';
+  const draggable = RH_QUEUE_REORDER && !hi && t.status === 'queued';
   const share = t.status === 'sending' ? Math.round((sim.share[t.id] || 0) * 100) + '%' : '-';
   const src = t.source === 'API' ? `API · ${t.app} · ${t.operator}` : `手动 · ${t.creator}`;
   const start = r.start === 'started' ? '已开始' : r.start != null ? qClock(r.start) : '-';
