@@ -33,7 +33,7 @@
 
 /* 详情：执行信息漏斗（6.3.2） */
 .tr-funnel { display: flex; flex-direction: column; gap: 2px; }
-.tr-fl { display: grid; grid-template-columns: 22px 150px minmax(0, 1fr) 96px 64px; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; }
+.tr-fl { display: grid; grid-template-columns: 22px 220px minmax(0, 1fr) 96px 64px; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; }
 .tr-fl:hover { background: var(--bg); }
 .tr-fl .tg { width: 18px; height: 18px; border: none; background: none; cursor: pointer; color: var(--text-3); padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .tr-fl .tg .lucide { width: 14px; height: 14px; transition: transform .15s; }

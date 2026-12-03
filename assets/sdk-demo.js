@@ -84,7 +84,7 @@ function sdEtaFor(channel, n, schedAt) {
   return { channel, start, finish: new Date(start.getTime() + durMin * 60000), waitMin: Math.max(0, Math.round(waitMin)), range: Math.max(1, Math.round(durMin * .1)), estimated: acc.mode === 'legacy', thr };
 }
 
-/* 漏斗：终止任务未发部分计入「已取消」 */
+/* 漏斗：终止任务未发部分计入「终止未推送条数」 */
 function sdFunnel(t) {
   if (t.status !== 'stopped') return v2Funnel(t);
   const f = v2Funnel(Object.assign({}, t, { status: 'sending' }));
@@ -93,7 +93,7 @@ function sdFunnel(t) {
 }
 function sdProgress(t) {
   const f = sdFunnel(t);
-  const done = f.sendable - f.queued - f.cancelled; // 已处理（已提交 + 提交失败）
+  const done = f.sendable - f.queued - f.cancelled; // 已处理（推送至供应商条数 + 推送至供应商失败条数）
   return { f, pct: f.sendable ? Math.floor(done / f.sendable * 100) : 0, failed: f.submitFail + f.undelivered + f.expired };
 }
 
@@ -436,8 +436,8 @@ function sdRenderStatus() {
         <span><span class="lab">类型</span>${sdIsSys(t) ? '系统调用' : '手动发送'}</span>
         <span><span class="lab">状态</span>${sdStatusTag(t)}</span>
         <span><span class="lab">审批人</span>${sdApprover(t)}</span></div>
-      ${sdIsSys(t) ? `<div class="sd-prog-row"><span>累计</span><span>调用 <b>${fmtN(t.calls || 0)}</b> 次</span><span>目标 <b>${fmtN(t.target || 0)}</b></span><span>已提交 <b>${fmtN(t.sentSum || 0)}</b></span><span class="v2-hint">每次调用的人群与时间由上游传入</span></div>` : `<div class="sd-prog-row"><span>进度</span><div class="v2-prog"><i style="width:${p}%"></i></div><b>${p}%</b>
-        <span>已提交 <b>${fmtN(f.submitted)}</b> / ${fmtN(f.sendable)}</span><span>已送达 <b>${fmtN(f.delivered)}</b></span><span>失败 <b>${fmtN(failed)}</b></span></div>`}
+      ${sdIsSys(t) ? `<div class="sd-prog-row"><span>累计</span><span>调用 <b>${fmtN(t.calls || 0)}</b> 次</span><span>目标 <b>${fmtN(t.target || 0)}</b></span><span>推送至供应商条数 <b>${fmtN(t.sentSum || 0)}</b></span><span class="v2-hint">每次调用的人群与时间由上游传入</span></div>` : `<div class="sd-prog-row"><span>进度</span><div class="v2-prog"><i style="width:${p}%"></i></div><b>${p}%</b>
+        <span>推送至供应商条数 <b>${fmtN(f.submitted)}</b> / ${fmtN(f.sendable)}</span><span>供应商推送成功条数 <b>${fmtN(f.delivered)}</b></span><span>失败 <b>${fmtN(failed)}</b></span></div>`}
       <div class="sd-card-foot"><span class="eta">${sdEtaLine(t)}</span>
         <span class="v2-flex"><button class="btn btn-outline btn-sm" data-view="${t.id}">查看详情</button>
         ${sdIsActive(t) ? `<button class="btn btn-outline btn-sm" data-stop="${t.id}">终止</button>` : ''}</span></div>
@@ -456,7 +456,7 @@ function sdTerminate(id) {
   v2Modal({
     title: '终止任务', okText: '确认终止', danger: true,
     body: `<p>确认终止「${esc(t.name)}」（${t.id}）？</p>
-      <p class="v2-hint">终止后尚未发出的 ${fmtN(f.queued)} 条消息将取消，已提交的消息不受影响；终止不可恢复。</p>
+      <p class="v2-hint">终止后尚未发出的 ${fmtN(f.queued)} 条消息将取消，已推送至供应商的消息不受影响；终止不可恢复。</p>
       <div class="v2-form" style="grid-template-columns:70px minmax(0,1fr)"><label class="req">终止原因</label>
         <select class="select" id="sdStopSel"><option value="">请选择</option><option>活动调整 / 提前结束</option><option>内容有误</option><option>人群选错</option><option>其他</option></select>
         <label></label><textarea class="textarea" id="sdStopTxt" rows="2" placeholder="补充说明（选「其他」时必填）" data-char-count="off"></textarea></div>`,
@@ -542,20 +542,20 @@ function sdRenderDetail(id) {
       ${item('创建时间', `${sdFmt(t.createdAt)}`)}
     </div></div>
     <div class="sd-sec"><h4>内容预览</h4>${contents || '<span class="v2-muted">-</span>'}</div>
-    ${sdIsSys(t) ? `<div class="sd-sec"><h4>执行信息</h4><p class="v2-hint">系统调用任务按每次调用生成发送批次：累计调用 ${fmtN(t.calls || 0)} 次、目标 ${fmtN(t.target || 0)}、已提交 ${fmtN(t.sentSum || 0)}；每批的漏斗、预计完成见触达中心「任务记录 → 详情」。</p></div>` : `<div class="sd-sec"><h4>执行信息</h4><div class="v2-funnel">
+    ${sdIsSys(t) ? `<div class="sd-sec"><h4>执行信息</h4><p class="v2-hint">系统调用任务按每次调用生成发送批次：累计调用 ${fmtN(t.calls || 0)} 次、目标 ${fmtN(t.target || 0)}、推送至供应商条数 ${fmtN(t.sentSum || 0)}；每批的漏斗、预计完成见触达中心「任务记录 → 详情」。</p></div>` : `<div class="sd-sec"><h4>执行信息</h4><div class="v2-funnel">
       ${row('总数', f.total, f.total)}
-      ${row('过滤排除', f.filtered, f.total, 'lv2 bad')}<div class="v2-fl-sub">${filt}</div>
-      ${row('可推送', f.sendable, f.total)}
+      ${row('过滤用户数', f.filtered, f.total, 'lv2 bad')}<div class="v2-fl-sub">${filt}</div>
+      ${row('可推送用户数', f.sendable, f.total)}
       ${row('排队待发', f.queued, f.sendable, 'lv2')}
-      ${f.cancelled ? row('已取消', f.cancelled, f.sendable, 'lv2 bad') : ''}
-      ${row('已提交', f.submitted, f.sendable)}
-      ${row('提交失败', f.submitFail, f.sendable, 'lv2 bad')}
-      ${row('已送达', f.delivered, f.submitted, 'lv2 ok')}
-      ${row('未送达', f.undelivered, f.submitted, 'lv2 bad')}
-      ${row('无回执', f.noReceipt, f.submitted, 'lv2')}
-      ${row('待回执', f.waiting, f.submitted, 'lv2')}
+      ${f.cancelled ? row('终止未推送条数', f.cancelled, f.sendable, 'lv2 bad') : ''}
+      ${row('推送至供应商条数', f.submitted, f.sendable)}
+      ${row('推送至供应商失败条数', f.submitFail, f.sendable, 'lv2 bad')}
+      ${row('供应商推送成功条数', f.delivered, f.submitted, 'lv2 ok')}
+      ${row('供应商推送失败条数', f.undelivered, f.submitted, 'lv2 bad')}
+      ${row('供应商未确认条数', f.noReceipt, f.submitted, 'lv2')}
+      ${row('待供应商确认条数', f.waiting, f.submitted, 'lv2')}
     </div>
-    <div class="v2-flex-between" style="margin-top:12px"><span class="v2-hint">可推送 = 总数 − 过滤排除；已提交 + 提交失败 + 排队待发${f.cancelled ? ' + 已取消' : ''} = 可推送</span>
+    <div class="v2-flex-between" style="margin-top:12px"><span class="v2-hint">可推送用户数 = 总数 − 过滤用户数；推送至供应商条数 + 推送至供应商失败条数 + 排队待发${f.cancelled ? ' + 终止未推送条数' : ''} = 可推送用户数</span>
       <button class="btn btn-outline btn-sm" id="sdFailBtn" ${failTotal ? '' : 'disabled'}><i data-lucide="list-x"></i>失败原因（${fmtN(failTotal)}）</button></div>
     <div id="sdFailBox"></div></div>`}`;
   const fb = document.getElementById('sdFailBtn');
@@ -576,7 +576,7 @@ function sdRenderFail(total) {
   }).filter(r => r.n > 0);
   box.innerHTML = `<table class="table stats-table" style="margin-top:12px"><thead><tr><th>失败分类</th><th class="v2-num">条数</th><th class="v2-num">占比</th><th>主要原始码</th><th>建议动作</th></tr></thead>
     <tbody>${rows.map(r => `<tr><td>${r.cat.label}</td><td class="v2-num">${fmtN(r.n)}</td><td class="v2-num">${pct(r.n, total)}</td><td><code>${r.code[0]}</code> ${esc(r.code[1])}</td><td>${r.cat.action}</td></tr>`).join('')}</tbody></table>
-    <p class="v2-hint" style="margin-top:6px">本任务范围（6.3.3）；失败 = 提交失败 + 未送达 + 已过期。</p>`;
+    <p class="v2-hint" style="margin-top:6px">本任务范围（6.3.3）；失败 = 推送至供应商失败条数 + 供应商推送失败条数 + 过期条数。</p>`;
 }
 
 /* ================= 任务列表组件（6.8.6 P1） ================= */

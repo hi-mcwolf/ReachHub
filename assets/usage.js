@@ -320,7 +320,7 @@ function uRenderKpis(facts, prev) {
   const fbR = cnt ? fb / cnt * 100 : 0, warn = fbR > 5;
   const card = (title, val, sub, cls = '') => `<div class="kpi-card ${cls}"><div class="kpi-title">${title}</div><div class="kpi-value">${val}</div><div class="us-kpi-sub ${cls}">${sub}</div></div>`;
   document.getElementById('uKpis').innerHTML =
-    card('条数', fmtN(cnt), '当月已提交消息数') +
+    card('条数', fmtN(cnt), '当月推送至供应商条数') +
     card('计费条数 ' + tipIcon('仅按条计费通道：SMS、Viber Biz、Viber Bot、Messenger Biz、Messenger Bot、WhatsApp；邮件、Push 月包、站内信不计费，在表中显示用量条数并按条数占比分摊'), fmtN(bill), `按条计费通道 · 月包通道 ${fmtN(pack)} 条`) +
     card(`环比（${US_METRICS[k]}）`, usMoM(cur, pv), pv ? `上月 ${fmtN(pv)}` : '上月无数据') +
     card('归属不一致 ' + tipIcon('任务 site id 与非共用 Sender 关联产品线不一致的消息占比；仍按 site id 计'), cnt ? (mis / cnt * 100).toFixed(1) + '%' : '-', `${fmtN(mis)} 条`);
@@ -388,7 +388,7 @@ function uRender() {
   const foot = `<tfoot><tr>${usShowBl() ? '<td></td>' : ''}<td>合计</td>${cols.map(c => `<td class="v2-num us-cell" data-ref="${ref}" data-col="${esc(c)}">${k === 'share' ? '-' : usCell(facts.filter(f => uKey(f, U.colDim) === c), k)}</td>`).join('')}
     <td class="v2-num us-cell us-total" data-ref="${ref}" data-col="">${k === 'share' ? '-' : usCell(facts, k)}</td><td class="v2-num">${k === 'share' ? '' : usMoM(usSum(facts, k), prev ? usSum(prev, k) : null)}</td></tr></tfoot>`;
   document.getElementById('uTable').innerHTML = head + `<tbody>${body}</tbody>` + foot;
-  document.getElementById('uTableTitle').innerHTML = `月度用量分摊表 · ${U.month} · ${US_METRICS[k]} ${tipIcon('条数 = 当月已提交消息数；计费条数 = 按条计费通道（SMS、Viber、Messenger、WhatsApp）按供应商拆分规则折算，邮件 / Push 月包、站内信不计费，显示用量条数并标计费方式；分摊占比 = 条数 ÷ 同业务线同列条数，用于月包按量分摊')}`;
+  document.getElementById('uTableTitle').innerHTML = `月度用量分摊表 · ${U.month} · ${US_METRICS[k]} ${tipIcon('条数 = 当月推送至供应商条数；计费条数 = 按条计费通道（SMS、Viber、Messenger、WhatsApp）按供应商拆分规则折算，邮件 / Push 月包、站内信不计费，显示用量条数并标计费方式；分摊占比 = 条数 ÷ 同业务线同列条数，用于月包按量分摊')}`;
   document.getElementById('uAsOf').textContent = usAsOfText(U.month);
   refreshIcons();
 }

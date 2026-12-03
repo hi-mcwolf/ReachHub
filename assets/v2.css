@@ -43,7 +43,7 @@
 
 /* 漏斗（6.3.2） */
 .v2-funnel { display: flex; flex-direction: column; gap: 6px; }
-.v2-fl { display: grid; grid-template-columns: 150px minmax(0, 1fr) 110px 70px; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.v2-fl { display: grid; grid-template-columns: 210px minmax(0, 1fr) 110px 70px; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .v2-fl:hover { background: var(--bg); }
 .v2-fl .lab { color: var(--text-2); font-size: 13px; }
 .v2-fl .bar { height: 18px; background: #F2F3F5; border-radius: 4px; overflow: hidden; }

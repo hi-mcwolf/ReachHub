@@ -1,6 +1,6 @@
 /* 通道 / 供应商日报（PRD 6.4.2）+ 基础告警（6.4.3，P1：告警记录 / 告警规则）
  * 数据为演示：按 账号 × 发送方标识 × 产品线 × 消息类别 生成每日 / 每小时事实，再按筛选与行维度汇总。
- * 口径：发送量 = 已提交；受理率 = 已提交 ÷（已提交 + 提交失败）；送达率 = 已送达 ÷ 已提交；回执率 =（已送达 + 未送达）÷ 已提交。 */
+ * 口径：供应商受理率 = 推送至供应商条数 ÷（推送至供应商条数 + 推送至供应商失败条数）；推送成功率 = 供应商推送成功条数 ÷ 推送至供应商条数；供应商确认率 =（供应商推送成功条数 + 供应商推送失败条数）÷ 推送至供应商条数。 */
 
 const CD_TODAY = '2026-07-13';
 const CD_NOW_HOUR = 16;
@@ -52,7 +52,7 @@ const CD_DIMS = { vendor: '供应商', account: '账号', sender: '发送方标�
 const CD_SENDER_LABEL = { SMS: 'Sender ID', 邮件: '发件人', Push: 'App', 'Viber Biz': '发送方标识', 'Viber Bot': '发送方标识', 'Messenger Biz': '发送方标识', 'Messenger Bot': '发送方标识', WhatsApp: '发送方标识', 站内信: '发送方标识' };
 const CD_NO_RECEIPT = ['Push', '站内信'];
 const CD_DEFAULT = { range: '7d', gran: 'day', channel: 'SMS', dim: 'vendor' };
-const CD_ACC_CARD_MIN = 98; // 受理率低于此值标红（演示默认）
+const CD_ACC_CARD_MIN = 98; // 供应商受理率低于此值标红（演示默认）
 
 const CD = { sort: { key: 'sent', dir: -1 }, trendMetric: 'del', ms: {}, drill: null, tab: 'daily' };
 
@@ -87,7 +87,7 @@ function cdAnomaly(u, day, hour) {
   if (u.vendor === 'Globe' && u.sender === 'BPPLATFORM' && day >= '2026-07-12') { a.del = -.045; a.carrier = 1; }
   return a;
 }
-/* 单元 × 时段的事实（vol = 已提交条数） */
+/* 单元 × 时段的事实（vol = 推送至供应商条数） */
 function cdFact(u, day, hour) {
   const key = `${u.id}|${day}|${hour == null ? '' : hour}`;
   let share = 1;
@@ -217,7 +217,7 @@ function cdQuery() {
   refreshIcons();
 }
 function cdDelThreshold(ch) {
-  const r = CD_RULES.find(x => x.enabled && x.metric === '送达率' && x.target.channel === ch);
+  const r = CD_RULES.find(x => x.enabled && x.metric === '推送成功率' && x.target.channel === ch);
   return r ? r.value : 90;
 }
 /* 计费方式：SMS、Viber Biz / Bot、Messenger Biz / Bot、WhatsApp 按条；邮件 / Push 月包；站内信不计费（6.1.3）。月包 / 不计费也显示用量 */
@@ -226,13 +226,13 @@ function cdBillTxt(ch, v, sent) { return CD_BILLING[ch] === '按条' || !CD_BILL
 function cdRenderCards(a) {
   const ch = cdChannel(); const noRc = CD_NO_RECEIPT.includes(ch); const delMin = cdDelThreshold(ch);
   const cards = [
-    ['发送量', fmtN(a.sent), '', '已提交消息数'],
+    ['推送至供应商条数', fmtN(a.sent), '', '供应商受理的消息条数（一期名称）'],
     ['计费条数', cdBillTxt(ch, a.billable, a.sent), '', '按条计费通道按供应商拆分规则折算；邮件 / Push 月包、站内信不计费，显示用量条数（用于按量分摊）'],
-    ['受理率', cdP(a.acc), a.acc != null && a.acc < CD_ACC_CARD_MIN ? 'danger' : '', `已提交 ÷（已提交 + 提交失败）；低于 ${CD_ACC_CARD_MIN}% 标红`],
-    ['送达率', cdP(a.del), a.del != null && a.del < delMin ? 'danger' : '', `已送达 ÷ 已提交；低于告警阈值 ${delMin}% 标红`],
-    ['回执率', noRc ? '-' : cdP(a.rec), '', noRc ? '站内信 / Push 无运营商回执，回执率显示 -' : '（已送达 + 未送达）÷ 已提交'],
+    ['供应商受理率', cdP(a.acc), a.acc != null && a.acc < CD_ACC_CARD_MIN ? 'danger' : '', `推送至供应商条数 ÷（推送至供应商条数 + 推送至供应商失败条数）；低于 ${CD_ACC_CARD_MIN}% 标红`],
+    ['推送成功率', cdP(a.del), a.del != null && a.del < delMin ? 'danger' : '', `供应商推送成功条数 ÷ 推送至供应商条数；低于告警阈值 ${delMin}% 标红`],
+    ['供应商确认率', noRc ? '-' : cdP(a.rec), '', noRc ? '站内信 / Push 无运营商回执，供应商确认率显示 -' : '（供应商推送成功条数 + 供应商推送失败条数）÷ 推送至供应商条数'],
     ['回执 P95', noRc || a.p95 == null ? '-' : `${a.p95.toFixed(1)} 分`, '', '提交 → 回执时延的 P95'],
-    ['重试占比', ch === 'SMS' ? cdP(a.retryShare) : '-', '', '短信经直连供应商提交失败后转聚合供应商的记为重试；非短信为 -'],
+    ['重试占比', ch === 'SMS' ? cdP(a.retryShare) : '-', '', '短信经直连供应商推送失败后转聚合供应商的记为重试；非短信为 -'],
   ];
   document.getElementById('cdCards').innerHTML = cards.map(([t, v, cls, tip]) => `<div class="kpi-card${cls ? ' cd-card-bad' : ''}"><div class="kpi-title">${t}${tipIcon(tip)}</div><div class="kpi-value ${cls}">${v}</div></div>`).join('');
 }
@@ -241,11 +241,11 @@ function cdGroup(facts, dim) {
 }
 function cdRenderTrend() {
   const ch = cdChannel(); const m = CD.trendMetric; const dim = document.getElementById('cdDim').value; const box = document.getElementById('cdTrend');
-  if (m === 'rec' && CD_NO_RECEIPT.includes(ch)) { box.innerHTML = `<div class="fa-empty" style="color:var(--text-3)">${esc(ch)} 无运营商回执，回执率不适用</div>`; document.getElementById('cdTrendHint').textContent = ''; return; }
+  if (m === 'rec' && CD_NO_RECEIPT.includes(ch)) { box.innerHTML = `<div class="fa-empty" style="color:var(--text-3)">${esc(ch)} 无运营商回执，供应商确认率不适用</div>`; document.getElementById('cdTrendHint').textContent = ''; return; }
   const groups = cdGroup(CD.facts, dim);
   const top = Object.entries(groups).map(([k, fs]) => [k, fs.reduce((s, f) => s + f.sent, 0)]).sort((a, b) => b[1] - a[1]);
   const keep = top.slice(0, 8).map(x => x[0]);
-  document.getElementById('cdTrendHint').textContent = `按${cdDimLabel(dim)}${top.length > 8 ? `，取发送量前 8（共 ${top.length}）` : ''}`;
+  document.getElementById('cdTrendHint').textContent = `按${cdDimLabel(dim)}${top.length > 8 ? `，取推送至供应商条数前 8（共 ${top.length}）` : ''}`;
   const series = keep.map(k => ({ name: cdValLabel(dim, k), points: CD.periods.map(p => cdAgg(p.facts.filter(f => f.u[dim] === k))[m]) }));
   box.innerHTML = faLineChart({ series, labels: CD.periods.map(p => p.label), height: 280, width: 600 });
 }
@@ -253,7 +253,7 @@ function cdRenderDist(a) {
   const rows = Object.entries(a.cats).filter(([, v]) => v).sort((x, y) => y[1] - x[1]);
   const box = document.getElementById('cdDist');
   if (!rows.length) { box.innerHTML = '<div class="fa-empty">无失败</div>'; return; }
-  box.innerHTML = `<div class="v2-hint" style="margin-bottom:8px">失败 ${fmtN(a.failTotal)} 条（提交失败 + 未送达，与告警失败率同口径）</div>` +
+  box.innerHTML = `<div class="v2-hint" style="margin-bottom:8px">失败 ${fmtN(a.failTotal)} 条（推送至供应商失败条数 + 供应商推送失败条数，与告警失败率同口径）</div>` +
     faBarList(rows.slice(0, 9).map(([k, v]) => ({ label: k, value: v, text: `${fmtN(v)} · ${pct(v, a.failTotal)}`, cls: `click${k === '未分类' ? ' gray' : ''}`, attrs: `data-dist-cat="${esc(k)}" title="查看「${esc(k)}」的失败原因"` })));
   box.querySelectorAll('[data-dist-cat]').forEach(el => el.addEventListener('click', () => cdOpenDrill(null, null, el.dataset.distCat)));
 }
@@ -268,10 +268,10 @@ function cdRenderTable() {
   rows.sort((x, y) => { const a = val(x); const b = val(y); return (a < b ? -1 : a > b ? 1 : 0) * CD.sort.dir; });
   if (dim === 'cat') rows.sort((x, y) => (y.k === 'OTP') - (x.k === 'OTP'));
   const th = (key, label, tip, num = true) => `<th class="${num ? 'v2-num ' : ''}cd-th" data-sort="${key}">${label}${tip ? tipIcon(tip) : ''}<span class="cd-arrow">${CD.sort.key === key ? (CD.sort.dir < 0 ? '↓' : '↑') : '↕'}</span></th>`;
-  const head = `<thead><tr>${th('name', esc(cdDimLabel(dim)), '', false)}${th('sent', '发送量', '已提交消息数')}${th('billable', '计费条数', '4.4.6 计量口径')}
-    <th class="v2-num">首发 / 重试${tipIcon('短信路由重试计入最终供应商的重试列；首发失败的供应商只计提交失败，不计发送量；非短信为 -')}</th>
-    ${th('acc', '提交受理率', '已提交 ÷（已提交 + 提交失败）')}${th('del', '送达率', '已送达 ÷ 已提交；站内信 / Push 送达 = 写入成功 / 平台受理')}
-    ${th('rec', '回执率', '（已送达 + 未送达）÷ 已提交；站内信 / Push 无回执语义显示 -')}${th('p95', '回执时延 P50 / P95', '提交 → 回执')}
+  const head = `<thead><tr>${th('name', esc(cdDimLabel(dim)), '', false)}${th('sent', '推送至供应商条数', '供应商受理的消息条数（一期名称）')}${th('billable', '计费条数', '4.4.6 计量口径')}
+    <th class="v2-num">首发 / 重试${tipIcon('短信路由重试计入最终供应商的重试列；首发失败的供应商只计推送至供应商失败条数，不计推送至供应商条数；非短信为 -')}</th>
+    ${th('acc', '供应商受理率', '推送至供应商条数 ÷（推送至供应商条数 + 推送至供应商失败条数）')}${th('del', '推送成功率', '供应商推送成功条数 ÷ 推送至供应商条数；站内信 / Push 送达 = 写入成功 / 平台受理')}
+    ${th('rec', '供应商确认率', '（供应商推送成功条数 + 供应商推送失败条数）÷ 推送至供应商条数；站内信 / Push 无运营商回执，显示 -')}${th('p95', '回执时延 P50 / P95', '提交 → 回执')}
     ${th('uncls', '未分类占比', '失败中未映射的占比；> 5% 标黄')}<th>TOP 失败分类</th>
     ${isMail ? th('check', '检测不通过率（邮件）', '当日发出任务中带强提醒 / 提醒的占比（见 6.9）') : ''}
     ${th('mismatch', '归属不一致', '任务 site id 与非共用 Sender 不一致的消息数')}<th>操作</th></tr></thead>`;
@@ -323,11 +323,11 @@ function cdRenderDrill() {
   const opts = sel => Object.entries(CD_DRILL_DIMS).map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${k === 'sender' ? CD_SENDER_LABEL[cdChannel()] : l}</option>`).join('');
   const body = document.getElementById('cdDrillBody');
   body.innerHTML = `<div class="v2-stat-strip">
-      <div class="s"><b>${fmtN(a.sent)}</b><span>发送量</span></div><div class="s"><b>${cdP(a.del)}</b><span>送达率</span></div>
-      <div class="s"><b>${fmtN(a.failTotal)}</b><span>失败合计</span></div><div class="s"><b>${fmtN(sum('提交失败'))}</b><span>提交失败</span></div>
-      <div class="s"><b>${fmtN(sum('未送达'))}</b><span>未送达</span></div><div class="s"><b>${fmtN(a.noReceipt)}</b><span>无回执 / 待回执</span></div>
+      <div class="s"><b>${fmtN(a.sent)}</b><span>推送至供应商条数</span></div><div class="s"><b>${cdP(a.del)}</b><span>推送成功率</span></div>
+      <div class="s"><b>${fmtN(a.failTotal)}</b><span>失败合计</span></div><div class="s"><b>${fmtN(sum('提交失败'))}</b><span>推送至供应商失败条数</span></div>
+      <div class="s"><b>${fmtN(sum('未送达'))}</b><span>供应商推送失败条数</span></div><div class="s"><b>${fmtN(a.noReceipt)}</b><span>供应商未确认条数 / 待供应商确认条数</span></div>
       <div class="s"><b>${cdP(a.uncls)}</b><span>未分类占比</span></div></div>
-    <div class="v2-flex-between" style="margin:14px 0 8px"><div class="v2-flex">${d.cat ? `<span class="fa-filter-chip">统一分类：${esc(d.cat)}<button type="button" id="cdDrillCatX" title="清除">×</button></span>` : '<span class="v2-hint">失败 = 提交失败 + 未送达；发送前拦截不归属供应商，完整漏斗见任务分析</span>'}</div>
+    <div class="v2-flex-between" style="margin:14px 0 8px"><div class="v2-flex">${d.cat ? `<span class="fa-filter-chip">统一分类：${esc(d.cat)}<button type="button" id="cdDrillCatX" title="清除">×</button></span>` : '<span class="v2-hint">失败 = 推送至供应商失败条数 + 供应商推送失败条数；发送前拦截不归属供应商，完整漏斗见任务分析</span>'}</div>
       <div class="v2-flex"><span class="filter-label">维度</span><select class="select select-sm" id="cdDrillRow">${opts(d.rowDim)}</select><span class="v2-muted">×</span><select class="select select-sm" id="cdDrillCol">${opts(d.colDim)}</select></div></div>
     <div id="cdDrillTable"></div>`;
   const ch = cdChannel();
@@ -347,18 +347,18 @@ function cdRenderDrill() {
 
 /* ================= 告警规则（6.4.3） ================= */
 const CD_METRICS = {
-  失败率: { units: ['%'], op: '>', tip: '失败率 =（提交失败 + 未送达）÷（已提交 + 提交失败）' },
-  送达率: { units: ['%'], op: '<', tip: '已送达 ÷ 已提交' },
+  失败率: { units: ['%'], op: '>', tip: '失败率 =（推送至供应商失败条数 + 供应商推送失败条数）÷（推送至供应商条数 + 推送至供应商失败条数）' },
+  推送成功率: { units: ['%'], op: '<', tip: '供应商推送成功条数 ÷ 推送至供应商条数' },
   '回执时延 P95': { units: ['分钟'], op: '>', tip: '提交 → 回执' },
   '队列积压（待发条数）': { units: ['条', '小时清空'], op: '>', tip: '来自调度器；可按待发条数或按当前 TPS 预计清空时长判定' },
   '排队时长 P95': { units: ['秒'], op: '>', tip: '来自调度器' },
-  无回执占比: { units: ['%'], op: '>', tip: '无回执 ÷ 已提交' },
+  供应商未确认条数占比: { units: ['%'], op: '>', tip: '供应商未确认条数 ÷ 推送至供应商条数' },
 };
 const CD_WINDOWS = ['近 5 分钟', '近 15 分钟', '近 1 小时', '当日'];
 const CD_RECIPIENTS = ['值班群', '通道运维群', '触达产品群', 'marvin@', 'ken@', 'lily@', 'jay@'];
 let CD_RULES = [
   { id: 1, name: 'SMS 失败率', target: { channel: 'SMS', vendors: [], accounts: [], cats: [] }, metric: '失败率', op: '>', value: 5, unit: '%', window: '近 1 小时', minSample: 200, recipients: ['值班群'], repeat: 30, enabled: true },
-  { id: 2, name: '邮件送达率', target: { channel: '邮件', vendors: [], accounts: [], cats: [] }, metric: '送达率', op: '<', value: 90, unit: '%', window: '当日', minSample: 200, recipients: ['值班群'], repeat: 30, enabled: true },
+  { id: 2, name: '邮件推送成功率', target: { channel: '邮件', vendors: [], accounts: [], cats: [] }, metric: '推送成功率', op: '<', value: 90, unit: '%', window: '当日', minSample: 200, recipients: ['值班群'], repeat: 30, enabled: true },
   { id: 3, name: '回执 P95', target: { channel: 'SMS', vendors: [], accounts: [], cats: [] }, metric: '回执时延 P95', op: '>', value: 30, unit: '分钟', window: '近 1 小时', minSample: 200, recipients: ['值班群'], repeat: 30, enabled: true },
   { id: 4, name: '队列积压', target: { channel: 'SMS', vendors: [], accounts: [], cats: [] }, metric: '队列积压（待发条数）', op: '>', value: 2, unit: '小时清空', window: '实时', minSample: 1, recipients: ['值班群', '通道运维群'], repeat: 30, enabled: true },
   { id: 5, name: 'OTP 排队', target: { channel: '', vendors: [], accounts: [], cats: ['OTP'] }, metric: '排队时长 P95', op: '>', value: 30, unit: '秒', window: '近 5 分钟', minSample: 200, recipients: ['值班群'], repeat: 30, enabled: true },
@@ -459,7 +459,7 @@ let CD_ALERTS = [
   { id: 2, time: '2026-07-13 11:20', rule: 'OTP 排队', target: 'OTP · OTP-BP', q: { channel: 'SMS', account: 'OTP-BP' }, value: '42 秒', threshold: '30 秒', status: '已恢复', handler: '系统', note: '-', reminds: 0 },
   { id: 3, time: '2026-07-13 09:40', rule: '回执 P95', target: 'Smart · BP-02', q: { channel: 'SMS', vendor: 'Smart', account: 'BP-02' }, value: '34.6 分钟', threshold: '30 分钟', status: '未处理', handler: '', note: '', reminds: 2 },
   { id: 4, time: '2026-07-12 20:15', rule: '队列积压', target: 'Globe · BP-01', q: { channel: 'SMS', vendor: 'Globe', account: 'BP-01' }, value: '2.6 小时清空', threshold: '2 小时清空', status: '已恢复', handler: 'marvin@', note: '晚高峰营销集中，已错峰', reminds: 1 },
-  { id: 5, time: '2026-07-12 18:00', rule: '邮件送达率', target: 'OneSignal · BP-mail', q: { channel: '邮件', vendor: 'OneSignal', account: 'BP-mail' }, value: '88.2%', threshold: '90%', status: '已恢复', handler: 'lily@', note: '退信率升高，已清洗名单', reminds: 0 },
+  { id: 5, time: '2026-07-12 18:00', rule: '邮件推送成功率', target: 'OneSignal · BP-mail', q: { channel: '邮件', vendor: 'OneSignal', account: 'BP-mail' }, value: '88.2%', threshold: '90%', status: '已恢复', handler: 'lily@', note: '退信率升高，已清洗名单', reminds: 0 },
   { id: 6, time: '2026-07-08 16:30', rule: 'SMS 失败率', target: 'Globe · BP-01', q: { channel: 'SMS', vendor: 'Globe', account: 'BP-01' }, value: '5.6%', threshold: '5%', status: '已恢复', handler: 'ken@', note: '运营商短时拦截', reminds: 0 },
   { id: 7, time: '2026-06-25 10:10', rule: 'SMS 失败率', target: 'DLink · GP-01', q: { channel: 'SMS', vendor: 'DLink', account: 'GP-01' }, value: '6.1%', threshold: '5%', status: '已恢复', handler: 'jay@', note: '余额不足，已充值', reminds: 1 },
 ];

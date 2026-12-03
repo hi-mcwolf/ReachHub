@@ -3,14 +3,15 @@
  * 任务主数据复用 v2-data.js 的 V2_TASKS（与队列页 / SDK 页同一批任务 ID）；本页只叠加展示所需的补充字段（mock） */
 
 const FUNNEL_TIPS = {
-  total: '目标人群总数 = 过滤排除数 + 可推送数',
-  filtered: '过滤排除数 = 重复 + 黑名单 + DND + DNC + 频控 + 格式无效 + 退订 + 其他',
-  sendable: '可推送数 = 排队中 + 已提交 + 提交失败 + 已取消 + 已过期（未发出）',
-  submitted: '已提交 = 已送达 + 未送达 + 已过期（已发出未送达）+ 无回执 + 待回执；对应一期「推送至供应商成功条数」',
-  submitFail: '供应商拒绝受理；对应一期「推送至供应商失败条数」',
-  delivered: '对应一期「供应商推送成功条数」',
-  undelivered: '对应一期「供应商推送失败条数」',
-  waiting: '对应一期「待供应商确认条数」；超回执窗口后转入无回执',
+  total: '总数 = 过滤用户数 + 可推送用户数（一期名称）',
+  valid: '有效用户数 = 总数 − 格式无效用户数 − 无触达地址（一期名称）',
+  filtered: '过滤用户数 = 重复 + 黑名单 + DND + DNC + 频控 + 格式无效 + 退订 + 其他（用户数）',
+  sendable: '可推送用户数 = 等待推送条数 + 推送至供应商条数 + 推送至供应商失败条数 + 终止未推送条数 + 过期条数（未发出）',
+  submitted: '推送至供应商条数 = 供应商推送成功 + 供应商推送失败 + 过期（已发出未送达）+ 供应商未确认 + 待供应商确认（条数）',
+  submitFail: '供应商拒绝受理的条数',
+  delivered: '一期名称',
+  undelivered: '一期名称',
+  waiting: '一期名称；超过回执窗口后转入供应商未确认条数',
 };
 
 /* ---------------- 状态 ---------------- */
@@ -356,7 +357,7 @@ function handleBatchAction(act) {
     v2Modal({
       title: '批量终止任务', danger: true, okText: '确认终止',
       body: `<p>将终止 <b>${ok.length}</b> 个任务：${ok.map(t => esc(t.name)).join('、')}。</p>
-        <div class="v2-callout warn"><i data-lucide="alert-triangle"></i><span>终止后仍在待发送表中的消息置为「已取消」，已提交的消息不受影响；终止不可撤销。</span></div>`,
+        <div class="v2-callout warn"><i data-lucide="alert-triangle"></i><span>终止后仍在待发送表中的消息置为已取消（计入终止未推送条数），已推送至供应商的消息不受影响；终止不可撤销。</span></div>`,
       onOk: () => { ok.forEach(trStop); showToast(`已批量终止 ${ok.length} 个任务`); done(); },
     });
   }
@@ -447,7 +448,7 @@ function trConfirmStop(t) {
   v2Modal({
     title: '终止任务', danger: true, okText: '确认终止',
     body: `<p>确认终止任务「${esc(t.name)}」（${t.id}）？</p>
-      <div class="v2-callout warn"><i data-lucide="alert-triangle"></i><span>终止后仍在待发送表中的消息置为「已取消」，已提交的消息不受影响；终止不可撤销。</span></div>`,
+      <div class="v2-callout warn"><i data-lucide="alert-triangle"></i><span>终止后仍在待发送表中的消息置为已取消（计入终止未推送条数），已推送至供应商的消息不受影响；终止不可撤销。</span></div>`,
     onOk: () => {
       trStop(t);
       showToast(`任务「${t.name}」已终止`);
@@ -568,7 +569,7 @@ function openContentEdit(t) {
   const root = v2Modal({
     title: `编辑内容 · ${esc(t.name)}`, width: 640, okText: '保存',
     body: `<div class="tr-edit-meta"><span>任务 ID：${t.id}</span><span>当前生效版本：v${cur.v}</span><span>通道：${t.channel}</span><span>审批方式：${needApproval ? '需审批' : '无需审批'}</span></div>
-      <div class="v2-callout"><i data-lucide="info"></i><span>新版本只影响之后注入的消息；缓冲内与已提交的消息不变。${needApproval ? '保存后新版本进入「待审批（内容变更）」，审批前继续按旧版本发送。' : '保存即生效。'}</span></div>
+      <div class="v2-callout"><i data-lucide="info"></i><span>新版本只影响之后注入的消息；缓冲内与已推送至供应商的消息不变。${needApproval ? '保存后新版本进入「待审批（内容变更）」，审批前继续按旧版本发送。' : '保存即生效。'}</span></div>
       <div class="v2-form">
         <label>模板</label>
         <select class="select" id="trEditTpl">${tpls.map(x => `<option value="${x.id}" ${x.id === cur.template ? 'selected' : ''}>${x.id} ${esc(x.name)}</option>`).join('') || `<option value="">${esc(cur.template || '-')}</option>`}</select>
@@ -662,30 +663,31 @@ function trFunnelHtml(t, ch, target) {
   const sub = (key, items, extra = '', lv = '') => `<div class="tr-fl-sub ${lv}" data-sub="${key}">${items.map(([k, n, q]) =>
     `<span class="it">${esc(k)} <b>${q === false ? fmtN(n) : num(n, q)}</b></span>`).join('')}${extra}</div>`;
 
-  const filterItems = Object.entries(f.filters).filter(([, n]) => n > 0).map(([k, n]) => [k, n, `status=blocked&cat=${encodeURIComponent(k)}`]);
+  const filterItems = Object.entries(f.filters).filter(([, n]) => n > 0).map(([k, n]) => [`${k}用户数`, n, `status=blocked&cat=${encodeURIComponent(k)}`]);
   const failCats = cats => cats.map(([k, n]) => [trCatLabel(k), n, `status=${cats.status}&cat=${k}`]);
   const undeliveredCats = trSplit(f.undelivered, [['invalid', 412], ['carrier', 268], ['reject', 96], ['unknown', 18]]); undeliveredCats.status = 'undelivered';
   const submitFailCats = trSplit(f.submitFail, [['vendor', 64], ['rate', 31], ['content', 20]]); submitFailCats.status = 'submitFail';
   const whyLink = layer => `<a class="why" href="${why(layer)}">失败原因 ›</a>`;
 
   return `<div class="tr-funnel">
-    ${row({ label: '目标人群总数', n: f.total, tip: FUNNEL_TIPS.total })}
-    ${row({ label: '过滤排除', n: f.filtered, lv: 1, cls: 'mute', tg: 'filtered', q: 'status=blocked', tip: FUNNEL_TIPS.filtered })}
+    ${row({ label: '总数', n: f.total, tip: FUNNEL_TIPS.total })}
+    ${row({ label: '有效用户数', n: f.total - (f.filters['格式无效'] || 0), lv: 1, cls: 'mute', tip: FUNNEL_TIPS.valid, link: false })}
+    ${row({ label: '过滤用户数', n: f.filtered, lv: 1, cls: 'mute', tg: 'filtered', q: 'status=blocked', tip: FUNNEL_TIPS.filtered })}
     ${sub('filtered', filterItems, whyLink('filtered'))}
-    ${row({ label: '可推送', n: f.sendable, lv: 1, tip: FUNNEL_TIPS.sendable, q: 'status=queued,submitted,submitFail,delivered,undelivered,noReceipt,expired,cancelled' })}
-    ${live || f.queued ? row({ label: '排队中', n: f.queued, lv: 2, q: 'status=queued' }) : ''}
-    ${row({ label: '已提交', n: f.submitted, lv: 2, cls: 'ok', tg: 'submitted', open: true, tip: FUNNEL_TIPS.submitted, q: 'status=submitted,delivered,undelivered,noReceipt,expired' })}
-    ${sub('submitted', [['已送达', f.delivered, 'status=delivered'], ['未送达', f.undelivered, 'status=undelivered'], ['待回执', f.waiting, 'status=submitted'], ['无回执', f.noReceipt, 'status=noReceipt'], ['已过期', f.expired, 'status=expired']], '', 'lv2')}
-    ${row({ label: '　未送达', n: f.undelivered, lv: 2, cls: 'bad', tg: 'undelivered', tip: FUNNEL_TIPS.undelivered, q: 'status=undelivered' })}
+    ${row({ label: '可推送用户数', n: f.sendable, lv: 1, tip: FUNNEL_TIPS.sendable, q: 'status=queued,submitted,submitFail,delivered,undelivered,noReceipt,expired,cancelled' })}
+    ${live || f.queued ? row({ label: '等待推送条数', n: f.queued, lv: 2, q: 'status=queued' }) : ''}
+    ${row({ label: '推送至供应商条数', n: f.submitted, lv: 2, cls: 'ok', tg: 'submitted', open: true, tip: FUNNEL_TIPS.submitted, q: 'status=submitted,delivered,undelivered,noReceipt,expired' })}
+    ${sub('submitted', [['供应商推送成功条数', f.delivered, 'status=delivered'], ['供应商推送失败条数', f.undelivered, 'status=undelivered'], ['待供应商确认条数', f.waiting, 'status=submitted'], ['供应商未确认条数', f.noReceipt, 'status=noReceipt'], ['过期条数', f.expired, 'status=expired']], '', 'lv2')}
+    ${row({ label: '　供应商推送失败条数', n: f.undelivered, lv: 2, cls: 'bad', tg: 'undelivered', tip: FUNNEL_TIPS.undelivered, q: 'status=undelivered' })}
     ${sub('undelivered', failCats(undeliveredCats), whyLink('undelivered'), 'lv2')}
-    ${row({ label: '提交失败', n: f.submitFail, lv: 2, cls: 'bad', tg: 'submitFail', tip: FUNNEL_TIPS.submitFail, q: 'status=submitFail' })}
+    ${row({ label: '推送至供应商失败条数', n: f.submitFail, lv: 2, cls: 'bad', tg: 'submitFail', tip: FUNNEL_TIPS.submitFail, q: 'status=submitFail' })}
     ${sub('submitFail', failCats(submitFailCats), whyLink('submitFail'), 'lv2')}
-    ${row({ label: '已取消 / 已过期', n: f.cancelled + f.expired, lv: 2, cls: 'mute', q: 'status=cancelled,expired' })}
+    ${row({ label: '终止未推送条数 / 过期条数', n: f.cancelled + f.expired, lv: 2, cls: 'mute', q: 'status=cancelled,expired' })}
   </div>
   <div class="tr-rates">
-    <span title="送达率 = 已送达 ÷ 已提交；已提交 = 0 时显示 -">送达率<b>${pct(f.delivered, f.submitted)}</b></span>
-    <span title="提交受理率 = 已提交 ÷（已提交 + 提交失败）">提交受理率<b>${pct(f.submitted, f.submitted + f.submitFail)}</b></span>
-    <span title="回执率 =（已送达 + 未送达）÷ 已提交">回执率<b>${pct(f.delivered + f.undelivered, f.submitted)}</b></span>
+    <span title="推送成功率 = 供应商推送成功条数 ÷ 推送至供应商条数；推送至供应商条数 = 0 时显示 -">推送成功率<b>${pct(f.delivered, f.submitted)}</b></span>
+    <span title="供应商受理率 = 推送至供应商条数 ÷（推送至供应商条数 + 推送至供应商失败条数）">供应商受理率<b>${pct(f.submitted, f.submitted + f.submitFail)}</b></span>
+    <span title="供应商确认率 =（供应商推送成功条数 + 供应商推送失败条数）÷ 推送至供应商条数">供应商确认率<b>${pct(f.delivered + f.undelivered, f.submitted)}</b></span>
   </div>`;
 }
 
@@ -701,7 +703,7 @@ function trExecSection(t) {
   const chs = trChannelTargets(t);
   const tabs = chs.length > 1 ? `<div class="chip-group tr-ch-tabs" id="trFunnelTabs">${chs.map(([label, ch, n], i) => {
     const f = v2Funnel({ ...t, channel: ch, target: n });
-    return `<button class="chip${i === 0 ? ' selected' : ''}" data-fch="${i}" type="button">${label}<small>送达率 ${pct(f.delivered, f.submitted)}</small></button>`;
+    return `<button class="chip${i === 0 ? ' selected' : ''}" data-fch="${i}" type="button">${label}<small>推送成功率 ${pct(f.delivered, f.submitted)}</small></button>`;
   }).join('')}</div>` : '';
   const live = TR_ACTIVE.includes(t.status);
   return `${tabs}<div id="trFunnelBody">${trFunnelHtml(t, chs[0][1], chs[0][2])}</div>
@@ -806,7 +808,7 @@ function trVersionsHtml(t) {
         <dt>修改人</dt><dd>${esc(v.by)}</dd>
         <dt>时间</dt><dd>${esc(v.at)}</dd>
         <dt>生效时间</dt><dd>${esc(v.effectiveAt || '-')}</dd>
-        <dt>生效时已提交</dt><dd>${v.submittedAt == null ? '-' : fmtN(v.submittedAt) + ' 条'}</dd>
+        <dt>生效时推送至供应商条数</dt><dd>${v.submittedAt == null ? '-' : fmtN(v.submittedAt) + ' 条'}</dd>
         <dt>变更说明</dt><dd>${esc(v.note || '-')}</dd>
       </dl></div>`).join('')}
   </div>`;

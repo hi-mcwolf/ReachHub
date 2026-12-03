@@ -4,7 +4,7 @@
  * 依赖 queue.js（QS / qSimulate / qQueueTasks / qAddAudit / qRoute …）与 v2-data.js（V2_ACCOUNTS / V2_SENDER_PL）。 */
 
 const QSW = { sel: new Set() };
-/* 近 7 天目标供应商发该运营商号码的送达率（演示值） */
+/* 近 7 天目标供应商发该运营商号码的推送成功率（演示值） */
 const QSW_DLR = { 'BP-02': 94.8, 'BP-04': 92.6 };
 const QSW_CARRIER = { Globe: 'Globe', Smart: 'Smart', DLink: '聚合', NXLink: '聚合', Mocean: '聚合' };
 
@@ -88,7 +88,7 @@ function qsOpen(a, ids) {
       <div class="v2-form" style="grid-template-columns:96px minmax(0,1fr);margin-bottom:12px">
         <label>源队列</label><div>${qQueueName(a)}（${a.bl}） · ${qStatusTag(qAcctStats(a).status, qAcctStats(a).reason)} <span class="v2-hint">切换的是选中任务在本队列尚未发出的 ${esc(QSW_CARRIER[a.vendor] || a.vendor)} 号码；已进缓冲的不动</span></div>
         <label class="req">目标供应商</label><div><select class="select" id="qsTarget" style="max-width:360px">${targets.map(x => `<option value="${x.id}" ${x.id === st.target ? 'selected' : ''}>${x.vendor} · ${x.id}</option>`).join('')}</select>
-          <div class="v2-hint" style="margin-top:4px">状态 ${ts.status}${ts.reason ? '（' + ts.reason + '）' : ''} · 队列深度 ${fmtN(ts.depth)} · 预计清空 ${ts.drain} · 近 7 天发 ${esc(QSW_CARRIER[a.vendor] || a.vendor)} 号码送达率 ${QSW_DLR[tg.id] != null ? QSW_DLR[tg.id] + '%' : '-'}${ts.status === '拥堵' ? ' <span class="tag tag-danger">目标也拥堵</span>' : ''}</div></div>
+          <div class="v2-hint" style="margin-top:4px">状态 ${ts.status}${ts.reason ? '（' + ts.reason + '）' : ''} · 队列深度 ${fmtN(ts.depth)} · 预计清空 ${ts.drain} · 近 7 天发 ${esc(QSW_CARRIER[a.vendor] || a.vendor)} 号码推送成功率 ${QSW_DLR[tg.id] != null ? QSW_DLR[tg.id] + '%' : '-'}${ts.status === '拥堵' ? ' <span class="tag tag-danger">目标也拥堵</span>' : ''}</div></div>
         <label class="req">切换比例</label><div class="v2-flex"><input class="input" id="qsPct" type="number" min="1" max="100" value="${st.pct}" style="width:90px"> %
           <span class="v2-hint">按每个任务本队列剩余量计算，默认全部</span></div>
       </div>

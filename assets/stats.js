@@ -103,7 +103,7 @@ function renderKpis(trend) {
 
   const kpis = [
     { title: '发送总量', value: fmt(totalSend), delta: 12.6, label: '较上周期', spark: trend.send },
-    { title: '送达率', value: dlvRate.toFixed(1) + '%', delta: 1.2, label: '较上周期', spark: trend.delivered },
+    { title: '推送成功率', value: dlvRate.toFixed(1) + '%', delta: 1.2, label: '较上周期', spark: trend.delivered },
     { title: '打开率', value: openRate.toFixed(1) + '%', delta: -0.8, label: '较上周期', spark: trend.opened },
     { title: '点击率', value: (openRate * rand(0.4, 0.44)).toFixed(1) + '%', delta: 3.5, label: '较上周期', spark: trend.opened.map(v => v * 0.42) },
     { title: '异常任务数', value: '14', delta: 4, label: '较昨日', valueClass: 'danger', goodWhenUp: false },
@@ -149,7 +149,7 @@ function renderTrendChart(trend) {
     xAxis: { type: 'category', boundaryGap: false, data: trend.labels, ...AXIS_STYLE },
     yAxis: { type: 'value', splitLine: SPLIT_LINE, axisLabel: AXIS_STYLE.axisLabel },
     series: [
-      { name: '发送量', type: 'line', smooth: true, showSymbol: false, data: trend.send.map(Math.round) },
+      { name: '推送至供应商条数', type: 'line', smooth: true, showSymbol: false, data: trend.send.map(Math.round) },
       { name: '送达量', type: 'line', smooth: true, showSymbol: false, data: trend.delivered.map(Math.round) },
       { name: '打开量', type: 'line', smooth: true, showSymbol: false, data: trend.opened.map(Math.round) },
     ],
@@ -164,7 +164,7 @@ function renderChannelChart() {
     xAxis: { type: 'value', splitLine: SPLIT_LINE, axisLabel: AXIS_STYLE.axisLabel },
     yAxis: { type: 'category', data: data.map(d => d.name), ...AXIS_STYLE },
     series: [{
-      name: '发送量',
+      name: '推送至供应商条数',
       type: 'bar',
       barWidth: 14,
       data: data.map((d, i) => ({
@@ -185,7 +185,7 @@ function renderEffectChart() {
     xAxis: { type: 'category', data: e.channels, ...AXIS_STYLE },
     yAxis: { type: 'value', max: 100, splitLine: SPLIT_LINE, axisLabel: { ...AXIS_STYLE.axisLabel, formatter: '{value}%' } },
     series: [
-      { name: '送达率', type: 'bar', barWidth: 10, itemStyle: { borderRadius: [3, 3, 0, 0] }, data: e.delivered },
+      { name: '推送成功率', type: 'bar', barWidth: 10, itemStyle: { borderRadius: [3, 3, 0, 0] }, data: e.delivered },
       { name: '打开率', type: 'bar', barWidth: 10, itemStyle: { borderRadius: [3, 3, 0, 0] }, data: e.opened },
       { name: '点击率', type: 'bar', barWidth: 10, itemStyle: { borderRadius: [3, 3, 0, 0] }, data: e.clicked },
     ],

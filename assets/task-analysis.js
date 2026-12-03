@@ -1,5 +1,5 @@
 /* 任务分析（PRD 6.3.3）+ AI 失败诊断（6.3.4，P1）
- * 漏斗口径 = 4.4.5 恒等式（v2Funnel）；失败 = 已拦截 + 提交失败 + 未送达 + 已过期 + 无回执。
+ * 漏斗口径 = 4.4.5 恒等式（v2Funnel）；失败 = 过滤用户数 + 推送至供应商失败条数 + 供应商推送失败条数 + 过期条数 + 供应商未确认条数。
  * 创建日期、供应商拆分、号段前缀、同产品线同通道历史均为演示数据。模板不与任务关联（D33），不参与筛选与对比。 */
 
 const TA_TODAY = '2026-07-13';
@@ -40,13 +40,13 @@ function taAccount(id) { return V2_ACCOUNTS.find(a => a.id === id) || { id, vend
 function taActName(id) { const a = typeof activityById === 'function' ? activityById(id) : null; return a ? a.name : id; }
 function taTaskLabel(id) { const t = v2Task(id); return t ? `${t.id} ${t.name}` : id; }
 
-/* 漏斗：共享 v2Funnel；审批拒绝的任务未发出，可推送全部计入已取消 */
+/* 漏斗：共享 v2Funnel；审批拒绝的任务未发出，可推送用户数全部计入终止未推送条数 */
 function taFunnel(t) {
   const f = v2Funnel(t);
   if (t.approval !== 'rejected') return f;
   return { ...f, queued: 0, submitted: 0, submitFail: 0, cancelled: f.sendable, delivered: 0, undelivered: 0, noReceipt: 0, waiting: 0 };
 }
-/* 按最终供应商拆分：短信直连提交失败后转聚合供应商的记为重试（4.4.6） */
+/* 按最终供应商拆分：短信直连推送失败后转聚合供应商的记为重试（4.4.6） */
 function taVendorParts(t, f) {
   const acc = taAccount(t.account);
   const keys = ['delivered', 'undelivered', 'noReceipt', 'waiting', 'submitFail'];
@@ -71,9 +71,9 @@ function taAtoms(t) {
     const subW = t.status === 'failed' ? { ...TA_SUBMIT_W, 账号鉴权或余额: 40 } : TA_SUBMIT_W;
     rows = rows.concat(faExpand(b, faSplit(p.submitFail, subW)));
     rows = rows.concat(faExpand(b, faSplit(p.undelivered, p.vendor === TA_RETRY_VENDOR ? TA_UNDELIV_W_AGG : TA_UNDELIV_W)));
-    rows = rows.concat(faExpand(b, { 无回执: p.noReceipt }));
+    rows = rows.concat(faExpand(b, { 供应商未确认条数: p.noReceipt }));
   });
-  if (f.expired) rows = rows.concat(faExpand({ ...base, vendor: FA_NO_VENDOR, account: FA_NO_VENDOR }, { 已过期: f.expired }));
+  if (f.expired) rows = rows.concat(faExpand({ ...base, vendor: FA_NO_VENDOR, account: FA_NO_VENDOR }, { 过期条数: f.expired }));
   if (t.channel !== 'SMS') return rows.map(r => ({ ...r, prefix: '-' }));
   return rows.flatMap(r => Object.entries(faSplit(r.count, TA_PREFIX_W)).filter(([, n]) => n).map(([prefix, n]) => ({ ...r, prefix, count: n })));
 }
@@ -209,28 +209,28 @@ function taRenderFunnel() {
   const chs = [...new Set(tasks.map(t => t.channel))];
   document.getElementById('taScopeLine').textContent = `${tasks.length} 个任务 · ${chs.join(' / ')} · 按消息计，不去重`;
   const rates = [
-    ['送达率', taRate.del(f), '已送达 ÷ 已提交；已提交 = 0 显示 -'],
-    ['提交受理率', taRate.acc(f), '已提交 ÷（已提交 + 提交失败）'],
-    ['回执率', taRate.rec(f), '（已送达 + 未送达）÷ 已提交'],
+    ['推送成功率', taRate.del(f), '供应商推送成功条数 ÷ 推送至供应商条数；推送至供应商条数 = 0 显示 -'],
+    ['供应商受理率', taRate.acc(f), '推送至供应商条数 ÷（推送至供应商条数 + 推送至供应商失败条数）'],
+    ['供应商确认率', taRate.rec(f), '（供应商推送成功条数 + 供应商推送失败条数）÷ 推送至供应商条数'],
   ];
   document.getElementById('taRates').innerHTML = rates.map(([l, v, tip]) => `<span class="ta-rate">${l} <b>${taPctTxt(v)}</b>${tipIcon(tip)}</span>`).join('');
   const hasSms = chs.includes('SMS');
-  const sub = (items, stage) => items.filter(([k, v]) => v && (k !== 'DNC' || hasSms)).map(([k, v]) => `<a href="${taDrill({ stage, cat: k })}">${k} ${fmtN(v)}</a>`).join(' · ') || '<span>无</span>';
+  const sub = (items, stage) => items.filter(([k, v]) => v && (k !== 'DNC' || hasSms)).map(([k, v]) => `<a href="${taDrill({ stage, cat: k })}">${k}${stage === '发送前拦截' ? '用户数' : ''} ${fmtN(v)}</a>`).join(' · ') || '<span>无</span>';
   const row = (lab, v, cls, opt = {}) => `<div class="v2-fl ${cls}" ${opt.stage ? `data-stage="${opt.stage}" title="点击查看该层失败原因"` : ''}>
       <span class="lab">${lab}${opt.stage ? ' ▸' : ''}</span><span class="bar"><i style="width:${f.total ? (v / f.total * 100).toFixed(1) : 0}%"></i></span>
       <a class="val" href="${taDrill(opt.q || {})}">${fmtN(v)}</a><span class="rt">${pct(v, f.total)}</span></div>`;
   const ok = f.total === f.filtered + f.sendable && f.sendable === f.queued + f.submitted + f.submitFail + f.cancelled + f.expired
     && f.submitted === f.delivered + f.undelivered + f.noReceipt + f.waiting;
   document.getElementById('taFunnel').innerHTML = `<div class="v2-funnel">
-    ${row('目标人群总数', f.total, '', {})}
-    ${row('过滤排除', f.filtered, 'lv2 bad', { stage: '发送前拦截', q: { status: '已拦截' } })}
+    ${row('总数', f.total, '', {})}
+    ${row('过滤用户数', f.filtered, 'lv2 bad', { stage: '发送前拦截', q: { status: '已拦截' } })}
     <div class="v2-fl-sub">${sub(Object.entries(f.filters), '发送前拦截')}</div>
-    ${row('可推送', f.sendable, 'lv2', {})}
-    ${row('排队中', f.queued, 'lv2 ta-lv3', { q: { status: '排队中' } })}
-    ${row('已提交', f.submitted, 'lv2 ta-lv3 ok', { q: { status: '已提交' } })}
-    <div class="v2-fl-sub ta-sub3"><a href="${taDrill({ status: '已送达' })}">已送达 ${fmtN(f.delivered)}</a> · <a href="#" data-stage-link="未送达">未送达 ${fmtN(f.undelivered)} ▸</a> · <a href="${taDrill({ status: '待回执' })}">待回执 ${fmtN(f.waiting)}</a> · <a href="#" data-stage-link="过期无回执">无回执 ${fmtN(f.noReceipt)}</a></div>
-    ${row('提交失败', f.submitFail, 'lv2 ta-lv3 bad', { stage: '提交失败', q: { status: '提交失败' } })}
-    <div class="v2-fl-sub ta-sub3"><a href="${taDrill({ status: '已取消' })}">已取消 ${fmtN(f.cancelled)}</a> · <a href="${taDrill({ status: '已过期' })}">已过期 ${fmtN(f.expired)}</a></div>
+    ${row('可推送用户数', f.sendable, 'lv2', {})}
+    ${row('等待推送条数', f.queued, 'lv2 ta-lv3', { q: { status: '排队中' } })}
+    ${row('推送至供应商条数', f.submitted, 'lv2 ta-lv3 ok', { q: { status: '已提交' } })}
+    <div class="v2-fl-sub ta-sub3"><a href="${taDrill({ status: '已送达' })}">供应商推送成功条数 ${fmtN(f.delivered)}</a> · <a href="#" data-stage-link="未送达">供应商推送失败条数 ${fmtN(f.undelivered)} ▸</a> · <a href="${taDrill({ status: '待回执' })}">待供应商确认条数 ${fmtN(f.waiting)}</a> · <a href="#" data-stage-link="过期无回执">供应商未确认条数 ${fmtN(f.noReceipt)}</a></div>
+    ${row('推送至供应商失败条数', f.submitFail, 'lv2 ta-lv3 bad', { stage: '提交失败', q: { status: '提交失败' } })}
+    <div class="v2-fl-sub ta-sub3"><a href="${taDrill({ status: '已取消' })}">终止未推送条数 ${fmtN(f.cancelled)}</a> · <a href="${taDrill({ status: '已过期' })}">过期条数 ${fmtN(f.expired)}</a></div>
   </div>${ok ? '' : '<div class="v2-callout danger"><i data-lucide="alert-triangle"></i>漏斗父子层不相等，请联系研发排查</div>'}`;
   document.querySelectorAll('#taFunnel [data-stage]').forEach(el => el.addEventListener('click', e => { if (e.target.closest('a')) return; taFocusStage(el.dataset.stage); }));
   document.querySelectorAll('#taFunnel [data-stage-link]').forEach(el => el.addEventListener('click', e => { e.preventDefault(); taFocusStage(el.dataset.stageLink); }));
@@ -261,7 +261,7 @@ function taFailAtoms() {
 }
 function taRenderFail() {
   const atoms = taFailAtoms(); const total = atoms.reduce((s, a) => s + a.count, 0);
-  document.getElementById('taFailTotal').textContent = `失败 ${fmtN(total)} 条（已拦截 + 提交失败 + 未送达 + 已过期 + 无回执；已取消、待回执不计）`;
+  document.getElementById('taFailTotal').textContent = `失败 ${fmtN(total)} 条（过滤用户数 + 推送至供应商失败条数 + 供应商推送失败条数 + 过期条数 + 供应商未确认条数；终止未推送条数、待供应商确认条数不计）`;
   document.getElementById('taStageChip').innerHTML = TA.stage ? `<span class="fa-filter-chip">仅看：${TA.stage}<button type="button" id="taStageX" title="清除">×</button></span>` : '';
   if (TA.stage) document.getElementById('taStageX').addEventListener('click', () => { TA.stage = null; taRenderFail(); });
   faRenderTable(document.getElementById('taFailTable'), atoms, {
@@ -294,14 +294,14 @@ function taRenderCompare() {
     const diff = info.cur - info.mean; const bad = diff <= -2;
     const vals = info.hist.map(h => h.rate).concat(info.cur); const labels = info.hist.map(h => h.date).concat('本次');
     const max = Math.max(...vals); const min = Math.min(...vals) - 3;
-    box.innerHTML = `<b class="ta-sub-title">同产品线同通道近 10 个已完成任务 送达率趋势</b> <span class="v2-hint">${esc(plName(info.site))} · ${esc(info.channel)}</span>
+    box.innerHTML = `<b class="ta-sub-title">同产品线同通道近 10 个已完成任务 推送成功率趋势</b> <span class="v2-hint">${esc(plName(info.site))} · ${esc(info.channel)}</span>
       <div class="ta-spark">${vals.map((v, i) => `<div class="ta-spark-col${i === vals.length - 1 ? (bad ? ' cur bad' : ' cur') : ''}" title="${esc(labels[i])}：${v.toFixed(1)}%"><span>${v.toFixed(1)}</span><i style="height:${((v - min) / (max - min) * 90 + 10).toFixed(0)}%"></i><em>${esc(labels[i])}</em></div>`).join('')}</div>
       <div class="ta-cmp-line">本次 <b class="${bad ? 'text-danger' : ''}">${info.cur.toFixed(1)}%</b> ${diff < 0 ? '↓ 低于' : '↑ 高于'}均值 ${info.mean.toFixed(1)}%（${diff >= 0 ? '+' : ''}${diff.toFixed(1)} 个百分点）${bad ? ' <span class="tag tag-danger">低于均值 2 个百分点以上</span>' : ''}</div>`;
     document.getElementById('taCmpTitle').textContent = '对比 · 同产品线同通道历史';
   } else {
     const tasks = taScopeTasks();
     const rows = tasks.map(t => { const r = taRate.del(taFunnel(t)); return { label: taTaskLabel(t.id), value: r || 0, text: taPctTxt(r), cls: r == null ? 'gray' : '' }; });
-    box.innerHTML = `<b class="ta-sub-title">范围内各任务送达率</b> <span class="v2-hint">范围内任务的产品线或通道不一致，展示各任务对比</span>
+    box.innerHTML = `<b class="ta-sub-title">范围内各任务推送成功率</b> <span class="v2-hint">范围内任务的产品线或通道不一致，展示各任务对比</span>
       <div style="margin-top:12px">${faBarList(rows, 100)}</div>
       <div class="ta-cmp-line">合计 <b>${taPctTxt(info.cur)}</b>${info.mean != null && info.cur != null ? `，${info.meanLabel} ${info.mean.toFixed(1)}%` : ''}</div>`;
     document.getElementById('taCmpTitle').textContent = '对比 · 范围内任务';
@@ -330,13 +330,13 @@ function taRenderVendorCmp() {
   if (!list.length) { document.getElementById('taVendorCmp').innerHTML = '<div class="fa-empty" style="color:var(--text-3)">尚无提交至供应商的消息</div>'; return; }
   const best = Math.max(...list.map(a => (a.submitted ? a.delivered / a.submitted : 0)));
   document.getElementById('taVendorCmp').innerHTML = `<div class="table-scroll"><table class="table stats-table"><thead><tr>
-    <th>供应商</th><th class="v2-num">已提交</th><th class="v2-num">首发 / 重试</th><th class="v2-num">提交失败</th><th class="v2-num">提交受理率</th><th class="v2-num">送达率</th><th class="v2-num">回执率</th><th>主要失败分类</th></tr></thead><tbody>
+    <th>供应商</th><th class="v2-num">推送至供应商条数</th><th class="v2-num">首发 / 重试</th><th class="v2-num">推送至供应商失败条数</th><th class="v2-num">供应商受理率</th><th class="v2-num">推送成功率</th><th class="v2-num">供应商确认率</th><th>主要失败分类</th></tr></thead><tbody>
     ${list.map(a => { const d = a.submitted ? a.delivered / a.submitted : 0; return `<tr${d < best - .02 ? ' class="v2-row-warn"' : ''}><td>${esc(a.vendor)}${a.retry && a.retry === a.submitted ? ' <span class="tag tag-gray-outline">重试</span>' : ''}</td>
       <td class="v2-num"><a class="fa-cell" href="${taDrill({ task: tid || TA.ids.join(','), vendor: a.vendor, status: '已提交' })}">${fmtN(a.submitted)}</a></td>
       <td class="v2-num">${a.sms ? `${fmtN(a.submitted - a.retry)} / ${fmtN(a.retry)}` : '-'}</td>
       <td class="v2-num">${fmtN(a.submitFail)}</td><td class="v2-num">${pct(a.submitted, a.submitted + a.submitFail)}</td>
       <td class="v2-num"><b>${pct(a.delivered, a.submitted)}</b></td><td class="v2-num">${pct(a.delivered + a.undelivered, a.submitted)}</td><td>${esc(topCat(a.vendor))}</td></tr>`; }).join('')}
-    </tbody></table></div><div class="v2-hint" style="margin-top:6px">短信经直连供应商提交失败后转聚合供应商的记为重试，计入最终供应商；送达率低于最优供应商 2 个百分点以上的行标黄</div>`;
+    </tbody></table></div><div class="v2-hint" style="margin-top:6px">短信经直连供应商推送失败后转聚合供应商的记为重试，计入最终供应商；推送成功率低于最优供应商 2 个百分点以上的行标黄</div>`;
 }
 
 /* ---- AI 失败诊断（6.3.4，P1）：输入只含聚合数字与分类名 ---- */
@@ -351,14 +351,14 @@ function taDiagnose() {
   const [vendor, cat] = top[0][0].split('|'); const info = taCompareInfo();
   const share = top[0][1] / vendorFail * 100;
   const diff = info.mean != null && info.cur != null ? info.cur - info.mean : null;
-  const diffTxt = diff == null ? '' : `，送达率${diff < 0 ? '低于' : '高于'}${info.mode === 'peer' ? '同产品线同通道' : '同通道'}均值${Math.abs(diff).toFixed(1)}个点`;
+  const diffTxt = diff == null ? '' : `，推送成功率${diff < 0 ? '低于' : '高于'}${info.mode === 'peer' ? '同产品线同通道' : '同通道'}均值${Math.abs(diff).toFixed(1)}个点`;
   let text = `主因：${vendor}「${cat}」占供应商侧失败${share.toFixed(0)}%${diffTxt}；建议${faCat(cat).action}。`;
   if (text.length > 60) text = `主因：${vendor}「${cat}」占${share.toFixed(0)}%${diffTxt}；建议${faCat(cat).action}。`.slice(0, 60);
   return { text, basis: [
-    ['范围内失败总数', fmtN(total)], ['其中供应商侧失败（提交失败 + 未送达 + 无回执）', fmtN(vendorFail)],
+    ['范围内失败总数', fmtN(total)], ['其中供应商侧失败（推送至供应商失败条数 + 供应商推送失败条数 + 供应商未确认条数）', fmtN(vendorFail)],
     ['主因组合', `${vendor} × ${cat}：${fmtN(top[0][1])}（${share.toFixed(1)}%）`],
     ['第二组合', top[1] ? `${top[1][0].replace('|', ' × ')}：${fmtN(top[1][1])}（${(top[1][1] / vendorFail * 100).toFixed(1)}%）` : '-'],
-    ['本次送达率', taPctTxt(info.cur)], [info.mode === 'peer' ? '同产品线同通道近 10 个任务均值' : (info.meanLabel || '历史均值'), info.mean != null ? info.mean.toFixed(1) + '%' : '-'],
+    ['本次推送成功率', taPctTxt(info.cur)], [info.mode === 'peer' ? '同产品线同通道近 10 个任务均值' : (info.meanLabel || '历史均值'), info.mean != null ? info.mean.toFixed(1) + '%' : '-'],
     ['建议动作来源', '失败码映射表（6.1.4）'],
   ] };
 }
