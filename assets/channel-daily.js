@@ -299,7 +299,7 @@ function cdRenderTable() {
 }
 
 /* ================= 下钻：失败原因分析（6.3.3 组件） ================= */
-const CD_DRILL_DIMS = { cat: '统一分类', stage: '阶段', code: '原始码', vendor: '供应商', account: '账号', sender: '发送方标识', site: '产品线', msgcat: '消息类别' };
+const CD_DRILL_DIMS = { cat: '失败分类', stage: '阶段', code: '原始码', vendor: '供应商', account: '账号', sender: '发送方标识', site: '产品线', msgcat: '消息类别' };
 function cdDrillAtoms(dim, value) {
   const facts = CD.facts.filter(f => dim == null || f.u[dim] === value);
   const byUnit = {};
@@ -324,10 +324,10 @@ function cdRenderDrill() {
   const body = document.getElementById('cdDrillBody');
   body.innerHTML = `<div class="v2-stat-strip">
       <div class="s"><b>${fmtN(a.sent)}</b><span>推送至供应商条数</span></div><div class="s"><b>${cdP(a.del)}</b><span>推送成功率</span></div>
-      <div class="s"><b>${fmtN(a.failTotal)}</b><span>失败合计</span></div><div class="s"><b>${fmtN(sum('提交失败'))}</b><span>推送至供应商失败条数</span></div>
-      <div class="s"><b>${fmtN(sum('未送达'))}</b><span>供应商推送失败条数</span></div><div class="s"><b>${fmtN(a.noReceipt)}</b><span>供应商未确认条数 / 待供应商确认条数</span></div>
+      <div class="s"><b>${fmtN(a.failTotal)}</b><span>失败合计</span></div><div class="s"><b>${fmtN(sum('推送至供应商失败'))}</b><span>推送至供应商失败条数</span></div>
+      <div class="s"><b>${fmtN(sum('供应商推送失败'))}</b><span>供应商推送失败条数</span></div><div class="s"><b>${fmtN(a.noReceipt)}</b><span>供应商未确认条数 / 待供应商确认条数</span></div>
       <div class="s"><b>${cdP(a.uncls)}</b><span>未分类占比</span></div></div>
-    <div class="v2-flex-between" style="margin:14px 0 8px"><div class="v2-flex">${d.cat ? `<span class="fa-filter-chip">统一分类：${esc(d.cat)}<button type="button" id="cdDrillCatX" title="清除">×</button></span>` : '<span class="v2-hint">失败 = 推送至供应商失败条数 + 供应商推送失败条数；发送前拦截不归属供应商，完整漏斗见任务分析</span>'}</div>
+    <div class="v2-flex-between" style="margin:14px 0 8px"><div class="v2-flex">${d.cat ? `<span class="fa-filter-chip">失败分类：${esc(d.cat)}<button type="button" id="cdDrillCatX" title="清除">×</button></span>` : '<span class="v2-hint">失败 = 推送至供应商失败条数 + 供应商推送失败条数；发送前拦截不归属供应商，完整漏斗见任务分析</span>'}</div>
       <div class="v2-flex"><span class="filter-label">维度</span><select class="select select-sm" id="cdDrillRow">${opts(d.rowDim)}</select><span class="v2-muted">×</span><select class="select select-sm" id="cdDrillCol">${opts(d.colDim)}</select></div></div>
     <div id="cdDrillTable"></div>`;
   const ch = cdChannel();

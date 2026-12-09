@@ -263,7 +263,7 @@ function resetFilters() {
 
 /* ---------------- ?task= 预筛 ---------------- */
 /* 兼容任务详情漏斗与任务分析页的下钻参数：task 可逗号多选；status 接受 key 或中文状态名；stage = 6.1.4 阶段；cat 接受 key 或分类名；vendor */
-const SR_STAGE_STATUS = { 发送前拦截: ['blocked'], 提交失败: ['submitFail'], 未送达: ['undelivered'], 过期无回执: ['expired', 'noReceipt'] };
+const SR_STAGE_STATUS = { 发送前拦截: ['blocked'], '推送至供应商失败': ['submitFail'], '供应商推送失败': ['undelivered'], '过期 / 供应商未确认': ['expired', 'noReceipt'] };
 function srStatusKey(s) { return SR_MSG_STATUS[s] ? s : Object.keys(SR_MSG_STATUS).find(k => SR_MSG_STATUS[k].label === s) || (s === '待回执' ? 'submitted' : null); }
 function srCatKey(c) { return !c ? null : (SR_BLOCK_CATS[c] || V2_FAIL_CATS.some(x => x.key === c)) ? c : (V2_FAIL_CATS.find(x => x.label === c)?.key || c); }
 

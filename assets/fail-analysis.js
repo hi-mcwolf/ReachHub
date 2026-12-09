@@ -1,5 +1,5 @@
 /* 失败原因分析组件（PRD 6.3.3；通道日报下钻 6.4.2 复用）
- * 统一分类 / 阶段 / 建议动作取 6.1.4 失败码映射表；原始码为演示数据。
+ * 失败分类 / 阶段 / 建议动作取 6.1.4 失败码映射表；原始码为演示数据。
  * 原子行格式：{ stage, cat, code, text, vendor, account, sender, channel, task, prefix, count } */
 
 /* ---- 6.1.4 统一失败分类 → 阶段 / 建议动作 ---- */
@@ -7,22 +7,22 @@ const FA_CATS = [
   ['发送前拦截', '重复', '调整人群'], ['发送前拦截', '黑名单', '调整人群'], ['发送前拦截', 'DND', '调整人群'],
   ['发送前拦截', 'DNC', '调整人群'], ['发送前拦截', '频控', '调整人群或发送时间'], ['发送前拦截', '格式无效', '清洗名单'],
   ['发送前拦截', '退订', '调整人群'], ['发送前拦截', '敏感词', '修改内容'], ['发送前拦截', '无触达地址', '清洗名单'],
-  ['提交失败', '账号鉴权或余额', '联系供应商 / 充值'], ['提交失败', '模板或签名无效', '检查供应商侧配置'],
-  ['提交失败', '号段或目标不支持', '清洗名单'], ['提交失败', '内容被供应商拒绝', '修改内容'],
-  ['提交失败', '供应商限流', '降低 TPS 或改时间'], ['提交失败', '供应商网关故障', '等待恢复，路由重试'],
-  ['提交失败', '参数错误', '研发排查'],
-  ['未送达', '号码或地址无效', '清洗名单'], ['未送达', '用户不可达', '换通道或稍后重试'],
-  ['未送达', '用户拒收', '加入退订 / 屏蔽名单'], ['未送达', '运营商或平台拦截', '修改内容、检查发件信誉'],
-  ['未送达', '终端或网络超时', '稍后重试'],
-  ['过期无回执', '已过期', '检查队列与供应商回执'], ['过期无回执', '无回执', '检查队列与供应商回执'],
+  ['推送至供应商失败', '账号鉴权或余额', '联系供应商 / 充值'], ['推送至供应商失败', '模板或签名无效', '检查供应商侧配置'],
+  ['推送至供应商失败', '号段或目标不支持', '清洗名单'], ['推送至供应商失败', '内容被供应商拒绝', '修改内容'],
+  ['推送至供应商失败', '供应商限流', '降低 TPS 或改时间'], ['推送至供应商失败', '供应商网关故障', '等待恢复，路由重试'],
+  ['推送至供应商失败', '参数错误', '研发排查'],
+  ['供应商推送失败', '号码或地址无效', '清洗名单'], ['供应商推送失败', '用户不可达', '换通道或稍后重试'],
+  ['供应商推送失败', '用户拒收', '加入退订 / 屏蔽名单'], ['供应商推送失败', '运营商或平台拦截', '修改内容、检查发件信誉'],
+  ['供应商推送失败', '终端或网络超时', '稍后重试'],
+  ['过期 / 供应商未确认', '过期', '检查队列与供应商回执'], ['过期 / 供应商未确认', '供应商未确认', '检查队列与供应商回执'],
   ['待归类', '未分类', '待规则维护者归类'],
 ].map(([stage, cat, action]) => ({ stage, cat, action }));
 function faCat(cat) { return FA_CATS.find(c => c.cat === cat) || { stage: '待归类', cat, action: '待规则维护者归类' }; }
 
-const FA_STAGE_ORDER = ['发送前拦截', '提交失败', '未送达', '过期无回执', '待归类'];
+const FA_STAGE_ORDER = ['发送前拦截', '推送至供应商失败', '供应商推送失败', '过期 / 供应商未确认', '待归类'];
 const FA_NO_VENDOR = '—';
 
-/* ---- 原始码（演示）：供应商 × 统一分类 → [原始码, 原文, 权重] ---- */
+/* ---- 原始码（演示）：供应商 × 失败分类 → [原始码, 原文, 权重] ---- */
 const FA_CODES = {
   Globe: {
     号码或地址无效: [['0x0B', 'Invalid destination', 7], ['G-1104', 'Number not in service', 3]],
@@ -80,8 +80,8 @@ const FA_PRE_CODES = { 重复: 'RH-DUP', 黑名单: 'RH-BLK', DND: 'RH-DND', DNC
 /* 某供应商某分类的原始码列表（无配置时给通用码） */
 function faCodes(vendor, cat) {
   if (FA_PRE_CODES[cat]) return [[FA_PRE_CODES[cat], `触达规则：${cat}`, 1]];
-  if (cat === '无回执') return [['RH-NORCPT', '超过回执等待窗口仍无回执', 1]];
-  if (cat === '已过期') return [['RH-EXP', '超过任务有效期', 1]];
+  if (cat === '供应商未确认') return [['RH-NORCPT', '超过回执等待窗口仍无回执', 1]];
+  if (cat === '过期') return [['RH-EXP', '超过任务有效期', 1]];
   const v = FA_CODES[vendor] || {};
   if (v[cat]) return v[cat];
   if (cat === '未分类') return [[`${(vendor || 'X').slice(0, 2).toUpperCase()}-999`, 'Unknown error (unmapped)', 1]];
@@ -220,7 +220,7 @@ function faRenderTable(host, atoms, cfg) {
       return `<td class="v2-num">${v ? `<a class="fa-cell" href="${cfg.drill({ [cfg.rowDim]: r.key, ...colFilter(c) })}">${fmtN(v)}</a>` : '<span class="v2-muted">0</span>'}</td>`;
     }).join('');
     const sub = `<tr class="fa-sub" data-sub="${i}" hidden><td></td><td colspan="${n - 1}">
-      <table class="table fa-subtable"><thead><tr><th>原始码</th><th>原文</th><th>阶段</th><th>统一分类</th><th>供应商</th><th class="v2-num">数量</th><th class="v2-num">行内占比</th></tr></thead><tbody>
+      <table class="table fa-subtable"><thead><tr><th>原始码</th><th>原文</th><th>阶段</th><th>失败分类</th><th>供应商</th><th class="v2-num">数量</th><th class="v2-num">行内占比</th></tr></thead><tbody>
       ${r.codeList.map(c => `<tr><td><code>${esc(c.code)}</code></td><td>${esc(c.text)}</td><td>${c.stage}</td><td>${esc(c.cat)}</td><td>${esc(lab('vendor', c.vendor))}</td>
         <td class="v2-num"><a class="fa-cell" href="${cfg.drill({ [cfg.rowDim]: r.key, code: c.code, vendor: c.vendor })}">${fmtN(c.count)}</a></td><td class="v2-num">${pct(c.count, r.total)}</td></tr>`).join('')}
       </tbody></table></td></tr>`;

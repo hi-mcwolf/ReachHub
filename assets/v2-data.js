@@ -75,24 +75,24 @@ const V2_APPROVAL_STATUS = {
 };
 function v2Tag(map, k) { const s = map[k] || { label: k, cls: 'tag-gray' }; return `<span class="tag ${s.cls}">${s.label}</span>`; }
 
-/* ---- 失败分类（6.1.4，统一分类 → 建议动作） ---- */
+/* ---- 失败分类（6.1.4，失败分类 → 建议动作） ---- */
 const V2_FAIL_CATS = [
   // 与 PRD 6.1.4「统一失败分类」一致（发送前拦截类见各页过滤排除口径）
-  { key: 'auth',      stage: '提交失败',   label: '账号鉴权或余额',   action: '联系供应商 / 充值' },
-  { key: 'tpl',       stage: '提交失败',   label: '模板或签名无效',   action: '检查供应商侧配置' },
-  { key: 'prefix',    stage: '提交失败',   label: '号段或目标不支持', action: '清洗名单' },
-  { key: 'content',   stage: '提交失败',   label: '内容被供应商拒绝', action: '修改内容' },
-  { key: 'rate',      stage: '提交失败',   label: '供应商限流',       action: '降低 TPS 或改时间' },
-  { key: 'vendor',    stage: '提交失败',   label: '供应商网关故障',   action: '等待恢复，路由重试' },
-  { key: 'param',     stage: '提交失败',   label: '参数错误',         action: '研发排查' },
-  { key: 'invalid',   stage: '未送达',     label: '号码或地址无效',   action: '清洗名单' },
-  { key: 'unreach',   stage: '未送达',     label: '用户不可达',       action: '换通道或稍后重试' },
-  { key: 'reject',    stage: '未送达',     label: '用户拒收',         action: '加入退订 / 屏蔽名单' },
-  { key: 'carrier',   stage: '未送达',     label: '运营商或平台拦截', action: '修改内容、检查发件信誉' },
-  { key: 'timeout',   stage: '未送达',     label: '终端或网络超时',   action: '稍后重试' },
-  { key: 'other',     stage: '未送达',     label: '其他',             action: '待归类' },
-  { key: 'expired',   stage: '过期无回执', label: '已过期',           action: '检查队列与供应商回执' },
-  { key: 'noreceipt', stage: '过期无回执', label: '无回执',           action: '检查队列与供应商回执' },
+  { key: 'auth',      stage: '推送至供应商失败',   label: '账号鉴权或余额',   action: '联系供应商 / 充值' },
+  { key: 'tpl',       stage: '推送至供应商失败',   label: '模板或签名无效',   action: '检查供应商侧配置' },
+  { key: 'prefix',    stage: '推送至供应商失败',   label: '号段或目标不支持', action: '清洗名单' },
+  { key: 'content',   stage: '推送至供应商失败',   label: '内容被供应商拒绝', action: '修改内容' },
+  { key: 'rate',      stage: '推送至供应商失败',   label: '供应商限流',       action: '降低 TPS 或改时间' },
+  { key: 'vendor',    stage: '推送至供应商失败',   label: '供应商网关故障',   action: '等待恢复，路由重试' },
+  { key: 'param',     stage: '推送至供应商失败',   label: '参数错误',         action: '研发排查' },
+  { key: 'invalid',   stage: '供应商推送失败',     label: '号码或地址无效',   action: '清洗名单' },
+  { key: 'unreach',   stage: '供应商推送失败',     label: '用户不可达',       action: '换通道或稍后重试' },
+  { key: 'reject',    stage: '供应商推送失败',     label: '用户拒收',         action: '加入退订 / 屏蔽名单' },
+  { key: 'carrier',   stage: '供应商推送失败',     label: '运营商或平台拦截', action: '修改内容、检查发件信誉' },
+  { key: 'timeout',   stage: '供应商推送失败',     label: '终端或网络超时',   action: '稍后重试' },
+  { key: 'other',     stage: '供应商推送失败',     label: '其他',             action: '待归类' },
+  { key: 'expired',   stage: '过期 / 供应商未确认', label: '过期',           action: '检查队列与供应商回执' },
+  { key: 'noreceipt', stage: '过期 / 供应商未确认', label: '供应商未确认',           action: '检查队列与供应商回执' },
   { key: 'unknown',   stage: '待归类',     label: '未分类',           action: '规则维护者在失败码映射表归类' },
 ];
 

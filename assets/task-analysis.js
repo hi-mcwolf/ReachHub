@@ -27,7 +27,7 @@ const TA_PREFIX_W = { '0917': 24, '0905': 18, '0927': 15, '0918': 14, '0998': 11
 const TA_RETRY_VENDOR = 'NXLink';
 const TA_RETRY_ACCOUNT = 'AGG-01';
 const TA_CH_MEAN = { SMS: 95.8, 邮件: 96.4, Push: 93.5, 站内信: 99.5, 'Viber Biz': 90.2, 'Viber Bot': 91.0, 'Messenger Biz': 90.0, 'Messenger Bot': 89.5, WhatsApp: 92.0 }; // 近 30 天同通道均值（演示）
-const TA_DIMS = { stage: '阶段', cat: '统一分类', code: '原始码', vendor: '供应商', account: '账号', sender: 'Sender', channel: '通道', task: '任务', prefix: '号段前缀' };
+const TA_DIMS = { stage: '阶段', cat: '失败分类', code: '原始码', vendor: '供应商', account: '账号', sender: 'Sender', channel: '通道', task: '任务', prefix: '号段前缀' };
 const TA_SUBMIT_W = { 账号鉴权或余额: 1, 模板或签名无效: 1.5, 号段或目标不支持: 2, 内容被供应商拒绝: 2.5, 供应商限流: 2, 供应商网关故障: 1 };
 const TA_UNDELIV_W = { 号码或地址无效: 55, 用户不可达: 18, 运营商或平台拦截: 14, 用户拒收: 6, 终端或网络超时: 4, 未分类: 3 };
 const TA_UNDELIV_W_AGG = { 号码或地址无效: 30, 用户不可达: 14, 运营商或平台拦截: 38, 用户拒收: 4, 终端或网络超时: 6, 未分类: 8 };
@@ -71,9 +71,9 @@ function taAtoms(t) {
     const subW = t.status === 'failed' ? { ...TA_SUBMIT_W, 账号鉴权或余额: 40 } : TA_SUBMIT_W;
     rows = rows.concat(faExpand(b, faSplit(p.submitFail, subW)));
     rows = rows.concat(faExpand(b, faSplit(p.undelivered, p.vendor === TA_RETRY_VENDOR ? TA_UNDELIV_W_AGG : TA_UNDELIV_W)));
-    rows = rows.concat(faExpand(b, { 供应商未确认条数: p.noReceipt }));
+    rows = rows.concat(faExpand(b, { 供应商未确认: p.noReceipt }));
   });
-  if (f.expired) rows = rows.concat(faExpand({ ...base, vendor: FA_NO_VENDOR, account: FA_NO_VENDOR }, { 过期条数: f.expired }));
+  if (f.expired) rows = rows.concat(faExpand({ ...base, vendor: FA_NO_VENDOR, account: FA_NO_VENDOR }, { 过期: f.expired }));
   if (t.channel !== 'SMS') return rows.map(r => ({ ...r, prefix: '-' }));
   return rows.flatMap(r => Object.entries(faSplit(r.count, TA_PREFIX_W)).filter(([, n]) => n).map(([prefix, n]) => ({ ...r, prefix, count: n })));
 }
@@ -228,8 +228,8 @@ function taRenderFunnel() {
     ${row('可推送用户数', f.sendable, 'lv2', {})}
     ${row('等待推送条数', f.queued, 'lv2 ta-lv3', { q: { status: '排队中' } })}
     ${row('推送至供应商条数', f.submitted, 'lv2 ta-lv3 ok', { q: { status: '已提交' } })}
-    <div class="v2-fl-sub ta-sub3"><a href="${taDrill({ status: '已送达' })}">供应商推送成功条数 ${fmtN(f.delivered)}</a> · <a href="#" data-stage-link="未送达">供应商推送失败条数 ${fmtN(f.undelivered)} ▸</a> · <a href="${taDrill({ status: '待回执' })}">待供应商确认条数 ${fmtN(f.waiting)}</a> · <a href="#" data-stage-link="过期无回执">供应商未确认条数 ${fmtN(f.noReceipt)}</a></div>
-    ${row('推送至供应商失败条数', f.submitFail, 'lv2 ta-lv3 bad', { stage: '提交失败', q: { status: '提交失败' } })}
+    <div class="v2-fl-sub ta-sub3"><a href="${taDrill({ status: '已送达' })}">供应商推送成功条数 ${fmtN(f.delivered)}</a> · <a href="#" data-stage-link="供应商推送失败">供应商推送失败条数 ${fmtN(f.undelivered)} ▸</a> · <a href="${taDrill({ status: '待回执' })}">待供应商确认条数 ${fmtN(f.waiting)}</a> · <a href="#" data-stage-link="过期 / 供应商未确认">供应商未确认条数 ${fmtN(f.noReceipt)}</a></div>
+    ${row('推送至供应商失败条数', f.submitFail, 'lv2 ta-lv3 bad', { stage: '推送至供应商失败', q: { status: '提交失败' } })}
     <div class="v2-fl-sub ta-sub3"><a href="${taDrill({ status: '已取消' })}">终止未推送条数 ${fmtN(f.cancelled)}</a> · <a href="${taDrill({ status: '已过期' })}">过期条数 ${fmtN(f.expired)}</a></div>
   </div>${ok ? '' : '<div class="v2-callout danger"><i data-lucide="alert-triangle"></i>漏斗父子层不相等，请联系研发排查</div>'}`;
   document.querySelectorAll('#taFunnel [data-stage]').forEach(el => el.addEventListener('click', e => { if (e.target.closest('a')) return; taFocusStage(el.dataset.stage); }));
@@ -257,7 +257,7 @@ function taLabel(dim, v) {
 }
 function taFailAtoms() {
   const all = taScopeTasks().flatMap(taAtoms);
-  return TA.stage ? all.filter(a => a.stage === TA.stage || (TA.stage === '过期无回执' && a.stage === '过期无回执')) : all;
+  return TA.stage ? all.filter(a => a.stage === TA.stage || (TA.stage === '过期 / 供应商未确认' && a.stage === '过期 / 供应商未确认')) : all;
 }
 function taRenderFail() {
   const atoms = taFailAtoms(); const total = atoms.reduce((s, a) => s + a.count, 0);

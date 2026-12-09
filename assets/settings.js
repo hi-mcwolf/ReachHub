@@ -353,29 +353,29 @@ function stOpenSenderForm(a, s) {
 }
 
 /* ================= 6.1.4 失败码映射表 ================= */
-const ST_STAGES = ['发送前拦截', '提交失败', '未送达', '过期无回执'];
+const ST_STAGES = ['发送前拦截', '推送至供应商失败', '供应商推送失败', '过期 / 供应商未确认'];
 const ST_CAT_SHORT = { invalid: '清洗名单', reject: '加入退订 / 屏蔽名单', content: '修改内容', carrier: '修改内容、检查发件信誉', vendor: '联系供应商 / 等待恢复', rate: '降低 TPS 或改时间', expired: '检查队列与供应商回执', unknown: '待归类' };
 function stCat(key) { return V2_FAIL_CATS.find(c => c.key === key) || { label: key, action: '' }; }
 const ST_CODES = [
-  { vendor: 'Globe', channel: 'SMS', code: '0x0B', msg: 'Invalid destination address', stage: '未送达', cat: 'invalid', action: '清洗名单', retry: false, n30: 1357, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-11 10:00' },
-  { vendor: 'OneSignal', channel: '邮件', code: '550 5.1.1', msg: 'User unknown', stage: '未送达', cat: 'invalid', action: '清洗名单', retry: false, n30: 86, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-10 15:20' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-1102', msg: 'Invalid MSISDN', stage: '未送达', cat: 'invalid', action: '清洗名单', retry: false, n30: 980, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-09 11:00' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-1104', msg: 'Number not in service', stage: '未送达', cat: 'invalid', action: '清洗名单', retry: false, n30: 132, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-09 11:00' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-3301', msg: 'Blocked by carrier filter', stage: '未送达', cat: 'carrier', action: '修改内容、检查发件信誉', retry: false, n30: 268, source: '人工', status: '已确认', updater: 'ken@', updated: '2026-11-08 16:40' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-2201', msg: 'Subscriber opted out', stage: '未送达', cat: 'reject', action: '加入退订 / 屏蔽名单', retry: false, n30: 96, source: '人工', status: '已确认', updater: 'ken@', updated: '2026-11-08 16:35' },
-  { vendor: 'Smart', channel: 'SMS', code: 'S-451', msg: 'Message content rejected: keyword policy', stage: '提交失败', cat: 'content', action: '修改内容', retry: false, n30: 173, source: 'AI 建议', status: '已确认', updater: ST_ME, updated: '2026-11-07 10:12' },
-  { vendor: 'Smart', channel: 'SMS', code: 'S-500', msg: 'Internal server error', stage: '提交失败', cat: 'vendor', action: '等待恢复，路由重试', retry: true, n30: 64, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
-  { vendor: 'DLink', channel: 'SMS', code: 'D-429', msg: 'Throttled', stage: '提交失败', cat: 'rate', action: '降低 TPS 或改时间', retry: true, n30: 31, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
-  { vendor: 'Globe', channel: 'SMS', code: 'EXPIRED', msg: 'Message validity period expired', stage: '过期无回执', cat: 'expired', action: '检查队列与供应商回执', retry: false, n30: 45, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
-  { vendor: 'OneSignal', channel: '邮件', code: '552 5.2.2', msg: 'Mailbox full', stage: '未送达', cat: 'expired', action: '稍后重试', retry: true, n30: 22, source: '人工', status: '已确认', updater: 'lily@', updated: '2026-11-05 14:00' },
+  { vendor: 'Globe', channel: 'SMS', code: '0x0B', msg: 'Invalid destination address', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', retry: false, n30: 1357, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-11 10:00' },
+  { vendor: 'OneSignal', channel: '邮件', code: '550 5.1.1', msg: 'User unknown', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', retry: false, n30: 86, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-10 15:20' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-1102', msg: 'Invalid MSISDN', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', retry: false, n30: 980, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-09 11:00' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-1104', msg: 'Number not in service', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', retry: false, n30: 132, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-09 11:00' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-3301', msg: 'Blocked by carrier filter', stage: '供应商推送失败', cat: 'carrier', action: '修改内容、检查发件信誉', retry: false, n30: 268, source: '人工', status: '已确认', updater: 'ken@', updated: '2026-11-08 16:40' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-2201', msg: 'Subscriber opted out', stage: '供应商推送失败', cat: 'reject', action: '加入退订 / 屏蔽名单', retry: false, n30: 96, source: '人工', status: '已确认', updater: 'ken@', updated: '2026-11-08 16:35' },
+  { vendor: 'Smart', channel: 'SMS', code: 'S-451', msg: 'Message content rejected: keyword policy', stage: '推送至供应商失败', cat: 'content', action: '修改内容', retry: false, n30: 173, source: 'AI 建议', status: '已确认', updater: ST_ME, updated: '2026-11-07 10:12' },
+  { vendor: 'Smart', channel: 'SMS', code: 'S-500', msg: 'Internal server error', stage: '推送至供应商失败', cat: 'vendor', action: '等待恢复，路由重试', retry: true, n30: 64, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
+  { vendor: 'DLink', channel: 'SMS', code: 'D-429', msg: 'Throttled', stage: '推送至供应商失败', cat: 'rate', action: '降低 TPS 或改时间', retry: true, n30: 31, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
+  { vendor: 'Globe', channel: 'SMS', code: 'EXPIRED', msg: 'Message validity period expired', stage: '过期 / 供应商未确认', cat: 'expired', action: '检查队列与供应商回执', retry: false, n30: 45, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
+  { vendor: 'OneSignal', channel: '邮件', code: '552 5.2.2', msg: 'Mailbox full', stage: '供应商推送失败', cat: 'expired', action: '稍后重试', retry: true, n30: 22, source: '人工', status: '已确认', updater: 'lily@', updated: '2026-11-05 14:00' },
   /* 未分类（含 AI 建议，P1） */
-  { vendor: 'NXLink', channel: 'SMS', code: 'NX-77', msg: 'ERR_77 (unmapped)', stage: '未送达', cat: 'unknown', action: '待归类', retry: false, n30: 18, first: '2026-11-08 21:14', source: '人工', status: '待确认', ai: null, updater: 'system', updated: '2026-11-08 21:14' },
-  { vendor: 'Smart', channel: 'SMS', code: 'S-612', msg: 'Destination barred by operator', stage: '未送达', cat: 'unknown', action: '待归类', retry: false, n30: 142, first: '2026-11-10 08:02', source: 'AI 建议', status: '待确认', ai: { cat: 'carrier', why: '描述含 barred by operator，与 G-3301 等运营商拦截类原始码语义一致' }, updater: 'system', updated: '2026-11-10 08:02' },
-  { vendor: 'DLink', channel: 'SMS', code: 'D-1031', msg: 'Message flagged as spam content', stage: '提交失败', cat: 'unknown', action: '待归类', retry: false, n30: 57, first: '2026-11-09 19:30', source: 'AI 建议', status: '待确认', ai: { cat: 'content', why: '受理阶段因内容判定拒绝，属于内容被拦截' }, updater: 'system', updated: '2026-11-09 19:30' },
-  { vendor: 'OneSignal', channel: '邮件', code: '554 5.7.1', msg: 'Message rejected due to local policy', stage: '未送达', cat: 'unknown', action: '待归类', retry: false, n30: 39, first: '2026-11-09 10:11', source: 'AI 建议', status: '待确认', ai: { cat: 'carrier', why: '5.7.1 为收件方策略拦截（信誉 / 垃圾判定），归运营商或平台拦截' }, updater: 'system', updated: '2026-11-09 10:11' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-4290', msg: 'Rate limit exceeded for account', stage: '提交失败', cat: 'unknown', action: '待归类', retry: false, n30: 26, first: '2026-11-10 16:45', source: 'AI 建议', status: '待确认', ai: { cat: 'rate', why: '含 rate limit exceeded，与 D-429 Throttled 同类' }, updater: 'system', updated: '2026-11-10 16:45' },
-  { vendor: 'Mocean', channel: 'WhatsApp', code: 'MC-1010', msg: 'Insufficient balance', stage: '提交失败', cat: 'unknown', action: '待归类', retry: false, n30: 12, first: '2026-11-11 09:20', source: 'AI 建议', status: '待确认', ai: { cat: 'vendor', why: '余额不足属供应商账号侧问题，需联系供应商 / 充值' }, updater: 'system', updated: '2026-11-11 09:20' },
-  { vendor: 'Engagement Lab', channel: 'Push', code: 'EL-503', msg: 'Service temporarily unavailable', stage: '提交失败', cat: 'unknown', action: '待归类', retry: false, n30: 9, first: '2026-11-11 11:02', source: 'AI 建议', status: '待确认', ai: { cat: 'vendor', why: '5xx 网关不可用，等待恢复并路由重试' }, updater: 'system', updated: '2026-11-11 11:02' },
+  { vendor: 'NXLink', channel: 'SMS', code: 'NX-77', msg: 'ERR_77 (unmapped)', stage: '供应商推送失败', cat: 'unknown', action: '待归类', retry: false, n30: 18, first: '2026-11-08 21:14', source: '人工', status: '待确认', ai: null, updater: 'system', updated: '2026-11-08 21:14' },
+  { vendor: 'Smart', channel: 'SMS', code: 'S-612', msg: 'Destination barred by operator', stage: '供应商推送失败', cat: 'unknown', action: '待归类', retry: false, n30: 142, first: '2026-11-10 08:02', source: 'AI 建议', status: '待确认', ai: { cat: 'carrier', why: '描述含 barred by operator，与 G-3301 等运营商拦截类原始码语义一致' }, updater: 'system', updated: '2026-11-10 08:02' },
+  { vendor: 'DLink', channel: 'SMS', code: 'D-1031', msg: 'Message flagged as spam content', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', retry: false, n30: 57, first: '2026-11-09 19:30', source: 'AI 建议', status: '待确认', ai: { cat: 'content', why: '受理阶段因内容判定拒绝，属于内容被拦截' }, updater: 'system', updated: '2026-11-09 19:30' },
+  { vendor: 'OneSignal', channel: '邮件', code: '554 5.7.1', msg: 'Message rejected due to local policy', stage: '供应商推送失败', cat: 'unknown', action: '待归类', retry: false, n30: 39, first: '2026-11-09 10:11', source: 'AI 建议', status: '待确认', ai: { cat: 'carrier', why: '5.7.1 为收件方策略拦截（信誉 / 垃圾判定），归运营商或平台拦截' }, updater: 'system', updated: '2026-11-09 10:11' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-4290', msg: 'Rate limit exceeded for account', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', retry: false, n30: 26, first: '2026-11-10 16:45', source: 'AI 建议', status: '待确认', ai: { cat: 'rate', why: '含 rate limit exceeded，与 D-429 Throttled 同类' }, updater: 'system', updated: '2026-11-10 16:45' },
+  { vendor: 'Mocean', channel: 'WhatsApp', code: 'MC-1010', msg: 'Insufficient balance', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', retry: false, n30: 12, first: '2026-11-11 09:20', source: 'AI 建议', status: '待确认', ai: { cat: 'vendor', why: '余额不足属供应商账号侧问题，需联系供应商 / 充值' }, updater: 'system', updated: '2026-11-11 09:20' },
+  { vendor: 'Engagement Lab', channel: 'Push', code: 'EL-503', msg: 'Service temporarily unavailable', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', retry: false, n30: 9, first: '2026-11-11 11:02', source: 'AI 建议', status: '待确认', ai: { cat: 'vendor', why: '5xx 网关不可用，等待恢复并路由重试' }, updater: 'system', updated: '2026-11-11 11:02' },
 ];
 const stCodeState = { sub: 'mapped', f: {}, applied: {}, sel: new Set() };
 const ST_UNCAT_THRESHOLD = 5;
@@ -405,7 +405,7 @@ function stRenderCodes(pane) {
       ${stFilterItem('供应商', `<select class="select" data-ff="vendor">${stOpts(V2_VENDORS, f.vendor, '全部')}</select>`)}
       ${stFilterItem('通道', `<select class="select" data-ff="channel">${stOpts(V2_CHANNELS, f.channel, '全部')}</select>`)}
       ${stFilterItem('阶段', `<select class="select" data-ff="stage">${stOpts(ST_STAGES, f.stage, '全部')}</select>`)}
-      ${stFilterItem('统一分类', `<select class="select" data-ff="cat">${stOpts(V2_FAIL_CATS.map(c => ({ v: c.key, l: c.label })), f.cat, '全部')}</select>`)}
+      ${stFilterItem('失败分类', `<select class="select" data-ff="cat">${stOpts(V2_FAIL_CATS.map(c => ({ v: c.key, l: c.label })), f.cat, '全部')}</select>`)}
       ${stFilterItem('原始码', `<input class="input" style="width:130px" data-ff="code" placeholder="输入原始码" value="${esc(f.code || '')}">`)}
       <div class="filter-actions"><button class="btn btn-primary" id="fcQuery">查询</button><button class="btn btn-outline" id="fcReset">重置</button></div>
     </div></section>
@@ -414,7 +414,7 @@ function stRenderCodes(pane) {
         ${isUn ? `<div class="batch-bar" id="fcBatchBar" ${s.sel.size ? '' : 'hidden'}><span class="batch-count">已选 <b>${s.sel.size}</b> 项</span><button class="btn btn-outline btn-sm" id="fcBatch">批量归类</button><button class="btn btn-outline btn-sm" id="fcBatchAi">批量采纳 AI 建议 <span class="tag tag-gray-outline">P1</span></button></div>` : ''}
         <div class="v2-flex" style="margin-left:auto;margin-bottom:12px"><button class="btn btn-outline btn-sm" id="fcImport"><i data-lucide="upload"></i>导入</button><button class="btn btn-outline btn-sm" id="fcExport"><i data-lucide="download"></i>导出</button></div></div>
       <div class="table-scroll"><table class="table stats-table">
-        <thead><tr>${isUn ? '<th class="col-check"><input type="checkbox" id="fcAll" aria-label="全选"></th>' : ''}<th>供应商 / 通道</th><th>原始码</th><th>原始描述</th><th>阶段</th><th>统一分类</th><th>建议动作</th><th>可重试</th><th class="v2-num">近 30 天</th>
+        <thead><tr>${isUn ? '<th class="col-check"><input type="checkbox" id="fcAll" aria-label="全选"></th>' : ''}<th>供应商 / 通道</th><th>原始码</th><th>原始描述</th><th>阶段</th><th>失败分类</th><th>建议动作</th><th>可重试</th><th class="v2-num">近 30 天</th>
           ${isUn ? '<th>首次出现</th><th>AI 建议分类 <span class="tag tag-gray-outline">P1</span></th>' : '<th>来源 / 状态</th><th>更新人 / 更新时间</th>'}<th>操作</th></tr></thead>
         <tbody>${rows.map(c => stCodeRow(c, isUn)).join('') || stEmptyRow(isUn ? 13 : 12)}</tbody>
       </table></div>
@@ -459,7 +459,7 @@ function stCodeRow(c, isUn) {
 /* 编辑 / 归类 / 批量归类：保存后提示历史重算 */
 function stEditCodes(list) {
   const one = list.length === 1 ? list[0] : null;
-  const init = one && one.cat !== 'unknown' ? one : { stage: one ? one.stage : '未送达', cat: '', action: '', retry: false };
+  const init = one && one.cat !== 'unknown' ? one : { stage: one ? one.stage : '供应商推送失败', cat: '', action: '', retry: false };
   const cats = V2_FAIL_CATS.filter(c => c.key !== 'unknown').map(c => ({ v: c.key, l: c.label }));
   v2Modal({
     title: one ? (one.cat === 'unknown' ? '归类原始码' : '编辑映射') : `批量归类（${list.length} 条）`, width: 620, okText: '保存',
@@ -467,7 +467,7 @@ function stEditCodes(list) {
       ${one && one.ai ? `<div class="v2-callout"><i data-lucide="sparkles"></i><div>AI 建议：<b>${esc(stCat(one.ai.cat).label)}</b> — ${esc(one.ai.why)} <button class="link-btn" id="stUseAi">一键采纳</button></div></div>` : ''}
       <div class="v2-form" id="stCodeForm">
         ${stRow('阶段', `<select class="select" name="stage">${stOpts(ST_STAGES, init.stage)}</select>`, { req: true, name: 'stage' })}
-        ${stRow('统一分类', `<select class="select" name="cat">${stOpts(cats, init.cat, '请选择统一分类')}</select>`, { req: true, name: 'cat' })}
+        ${stRow('失败分类', `<select class="select" name="cat">${stOpts(cats, init.cat, '请选择失败分类')}</select>`, { req: true, name: 'cat' })}
         ${stRow('建议动作', `<input class="input" name="action" maxlength="100" value="${esc(init.action)}" placeholder="默认取分类默认动作">`, { req: true, name: 'action', hint: '≤ 100 字，默认取分类默认动作' })}
         ${stRow('可重试', `<div class="radio-group"><label><input type="radio" name="retry" value="1" ${init.retry ? 'checked' : ''}>是</label><label><input type="radio" name="retry" value="0" ${init.retry ? '' : 'checked'}>否</label></div>`, { hint: '供路由与运营参考' })}
       </div>
@@ -475,7 +475,7 @@ function stEditCodes(list) {
     onOk: root => {
       const f = root.querySelector('#stCodeForm');
       const cat = stVal(f, 'cat'), action = stVal(f, 'action');
-      if (!stCheck(f, [['cat', cat ? '' : '请选择统一分类'], ['action', action ? '' : '请输入建议动作']])) return false;
+      if (!stCheck(f, [['cat', cat ? '' : '请选择失败分类'], ['action', action ? '' : '请输入建议动作']])) return false;
       const retry = f.querySelector('[name=retry]:checked').value === '1';
       const usedAi = root.dataset.usedAi === '1';
       list.forEach(c => Object.assign(c, { stage: stVal(f, 'stage'), cat, action, retry, status: '已确认', source: usedAi ? 'AI 建议' : '人工', updater: ST_ME, updated: stNow() }));
