@@ -8,8 +8,8 @@ const CONTENT_TPL_OPTIONS = [
 
 const INBOX_MSG_TYPES = [
   { value: 'otp', label: 'OTP' },
-  { value: 'deposit_withdraw', label: 'Deposit and withdraw' },
-  { value: 'event_notification', label: 'event notifacation' },
+  { value: 'deposit_withdraw', label: 'Deposit and Withdraw' },
+  { value: 'event_notification', label: 'Event Notification' },
 ];
 /* BP 业务线站内信消息类型：平铺单选，新增 System（CS Team）（Push H5 链接与站内信类型 PRD 6.3） */
 const INBOX_MSG_TYPES_BP = [
@@ -21,6 +21,8 @@ const INBOX_MSG_TYPES_BP = [
 ];
 /* BP Push H5 链接：必填，默认 https://bingoplus.com，不配置是否登录（PRD 6.1） */
 const PUSH_H5_DEFAULT = 'https://bingoplus.com';
+/* 任务详情展示用：接口发送未传类型默认 Event Notification（PRD D7） */
+function inboxMsgTypeText(v) { return inboxMsgTypeLabel(v || 'event_notification'); }
 function inboxMsgTypeLabel(v) {
   const o = [...INBOX_MSG_TYPES_BP, ...INBOX_MSG_TYPES].find(x => x.value === v);
   return o ? o.label : (v || '-');
@@ -710,8 +712,9 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
   /* ---------------- 站内信 ---------------- */
   function renderInbox() {
     const isBp = getBizLine() === 'BP';
-    if (isBp && !INBOX_MSG_TYPES_BP.some(o => o.value === data.msgType)) data.msgType = '';
-    if (!isBp && !INBOX_MSG_TYPES.some(o => o.value === data.msgType)) data.msgType = '';
+    /* 站内信消息类型：各产品线统一平铺单选（radio）；BP 多 Jackpot Information / System（CS Team） */
+    const msgTypes = isBp ? INBOX_MSG_TYPES_BP : INBOX_MSG_TYPES;
+    if (!msgTypes.some(o => o.value === data.msgType)) data.msgType = '';
     const uid = Math.random().toString(36).slice(2, 8);
     container.innerHTML = `
       <div class="content-editor-wrap">
@@ -720,13 +723,10 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
           ${templateToolsHtml(showTemplateTools)}
         </div>
         <div class="field"><span class="field-label">消息类型<span class="req-mark">*</span></span>
-          ${isBp ? `<div class="ce-msgtype-cards" role="radiogroup">
-            ${INBOX_MSG_TYPES_BP.map(o => `<label class="ce-msgtype-card${data.msgType === o.value ? ' is-on' : ''}">
+          <div class="ce-msgtype-cards" role="radiogroup">
+            ${msgTypes.map(o => `<label class="ce-msgtype-card${data.msgType === o.value ? ' is-on' : ''}">
               <input type="radio" name="ceMsgType_${uid}" value="${o.value}" ${data.msgType === o.value ? 'checked' : ''}><span class="ce-msgtype-dot"></span>${o.label}</label>`).join('')}
-          </div>` : `<select class="select ce-msg-type">
-            <option value="">请选择消息类型</option>
-            ${INBOX_MSG_TYPES.map(o => `<option value="${o.value}" ${data.msgType === o.value ? 'selected' : ''}>${o.label}</option>`).join('')}
-          </select>`}
+          </div>
         </div>
         <div class="field"><span class="field-label">标题<span class="req-mark">*</span></span>
           <input class="input ce-title" value="${data.title || ''}" placeholder="请输入标题"></div>
@@ -771,7 +771,7 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
     enhanceSelects(container);
 
     currentGetValue = () => ({
-      msgType: container.querySelector('.ce-msg-type')?.value ?? container.querySelector('.ce-msgtype-card input:checked')?.value ?? (container.querySelector('.ce-msgtype-card') ? '' : data.msgType),
+      msgType: container.querySelector('.ce-msgtype-card input:checked')?.value ?? (container.querySelector('.ce-msgtype-card') ? '' : data.msgType),
       title: container.querySelector('.ce-title')?.value ?? data.title,
       body: getRteHtml(data.body),
       buttonText: container.querySelector('.ce-button-text')?.value ?? data.buttonText,

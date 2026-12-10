@@ -868,6 +868,7 @@ function openTaskDetail(id) {
         ${trDesc('发送时机', esc(t.timing))}
         ${trDesc('通道', routeText)}
         ${trDesc('内容配置方式', t.contentMode)}
+        ${t.routes.some(r => r.channel === '站内信') ? trDesc('站内信类型', esc(inboxMsgTypeText(t.inboxMsgType))) : ''}
         ${t.source === 'API' ? trDesc('任务code', fmt(t.taskCode)) : ''}
         ${trDesc('活动 ID', fmt(t.activityId))}
         ${trDesc('活动名称', esc(fmt(t.activityName)))}

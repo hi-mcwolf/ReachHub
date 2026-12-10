@@ -60,7 +60,7 @@ const TR_LOCAL_TASKS = [
   { id: 'T20260706016', name: '新功能上线公告', site: 'bp-growth', channel: '站内信', account: null, source: '手动', creator: 'marvin@', operator: 'marvin@', category: '营销',
     status: 'done', approval: 'approved', target: 318000, remaining: 0, sched: '2026-07-06 12:00', activity: null,
     audience: '全量用户', sender: '-', template: '-', createdAt: '2026-07-06 09:20', updatedAt: '2026-07-06 13:00', updatedBy: 'marvin@', approver: 'ken@', approvedAt: '2026-07-06 10:00',
-    content: '全新「星灵标签」功能上线，人群圈选更精准。' },
+    content: '全新「星灵标签」功能上线，人群圈选更精准。', inboxMsgType: 'system_cs' },
   { id: 'T20260712020', name: '登录验证码', site: 'bp-growth', channel: 'SMS', account: 'OTP-BP', source: 'API', app: '用户中心', creator: 'system', operator: '系统', category: 'OTP',
     status: 'done', approval: 'none', target: 52000, remaining: 0, sched: '2026-07-12 00:00', activity: null,
     audience: '按次调用（单发聚合）', sender: 'BPVERIFY', template: 'TPL-OTP-0001', createdAt: '2026-07-12 00:00', updatedAt: '2026-07-12 23:59', updatedBy: '系统',

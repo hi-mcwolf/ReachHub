@@ -836,6 +836,7 @@ function openHomeTaskDetail(id, kind) {
         ${source === 'API' ? `<div class="desc-item"><span class="desc-label">任务code</span><span>${hfmt(item.taskCode)}</span></div>` : ''}
         <div class="desc-item"><span class="desc-label">产品线</span><span>${site ? esc(plName(site)) : '-'}</span></div>
         <div class="desc-item"><span class="desc-label">通道配置</span><span><span class="tag tag-primary">${item.channel}</span></span></div>
+        ${(item.channels || [item.channel]).includes('站内信') ? `<div class="desc-item"><span class="desc-label">站内信类型</span><span>${esc(inboxMsgTypeText(item.channelContents?.['站内信']?.content?.msgType || item.inboxMsgType))}</span></div>` : ''}
         <div class="desc-item"><span class="desc-label">发送时机</span><span>${hfmt(item.timing)}</span></div>
         <div class="desc-item"><span class="desc-label">模板名称</span><span>${hfmt(item.template)}</span></div>
         <div class="desc-item"><span class="desc-label">活动 ID</span><span>${hfmt(item.activityId)}</span></div>
@@ -1440,6 +1441,7 @@ function createTask() {
       id: `T${Date.now()}`,
       name,
       channel: channelLabel,
+      inboxMsgType: draft.perChannel.inbox?.content?.msgType || '',
       progress: 0,
       status: 'running',
       taskType: isSystemTask() ? '系统调用' : '手动发送',
