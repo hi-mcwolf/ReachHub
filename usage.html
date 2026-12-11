@@ -2,10 +2,10 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>月度用量 · 触达 · Digiplus</title>
-  <link rel="stylesheet" href="assets/styles.css?v=202612111430">
-  <link rel="stylesheet" href="assets/v2.css?v=202612111430">
-  <link rel="stylesheet" href="assets/usage.css?v=202612111430">
+  <title>月度 / 人员用量 · 触达 · Digiplus</title>
+  <link rel="stylesheet" href="assets/styles.css?v=202612111505">
+  <link rel="stylesheet" href="assets/v2.css?v=202612111505">
+  <link rel="stylesheet" href="assets/usage.css?v=202612111505">
 </head>
 <body>
   <div class="app-layout">
@@ -27,6 +27,7 @@
           <section class="card v2-tabs-card us-tabs-card">
             <div class="tabs" id="usTabs">
               <button class="tab" data-tab="usage">月度用量</button>
+              <button class="tab" data-tab="people">人员用量</button>
             </div>
           </section>
 
@@ -62,7 +63,34 @@
                   <button class="btn btn-outline btn-sm" id="uCollapseAll">全部收起</button></div>
               </div>
               <div class="table-scroll us-scroll"><table class="table stats-table us-pivot" id="uTable"></table></div>
-              <div class="v2-hint us-foot-hint">点单元格下钻到发送记录；行可逐级展开（产品线 → 供应商 → 账号 → Sender ID / 发件人）；行维度切到「人员」看每人用量（手动 = 创建人，API = operator，无 operator 归「系统」）</div>
+              <div class="v2-hint us-foot-hint">点单元格下钻到发送记录；行可逐级展开（产品线 → 供应商 → 账号 → Sender ID / 发件人）</div>
+            </div>
+          </section>
+
+          <!-- 人员用量表（6.2.3） -->
+          <section data-uspane="people" hidden>
+            <div class="card filter-card">
+              <div class="filter-row">
+                <div class="filter-item"><span class="filter-label">月份</span><select class="select" id="pMonth"></select></div>
+                <div class="filter-item"><span class="filter-label">业务线 / 产品线</span><div id="pSite"></div></div>
+                <div class="filter-item"><span class="filter-label">通道</span><div id="pCh"></div></div>
+                <div class="filter-item"><span class="filter-label">人员</span><input class="input us-w160" id="pPerson" placeholder="输入账号"></div>
+                <div class="filter-item"><span class="filter-label">人员类型</span><select class="select" id="pType"></select></div>
+                <div class="filter-item"><span class="filter-label">指标</span><select class="select" id="pMetric"></select></div>
+                <div class="filter-actions">
+                  <button class="btn btn-primary" id="pQuery"><i data-lucide="search"></i>查询</button>
+                  <button class="btn btn-outline" id="pReset"><i data-lucide="rotate-ccw"></i>重置</button>
+                  <button class="btn btn-outline" id="pExport"><i data-lucide="download"></i>导出</button>
+                </div>
+              </div>
+            </div>
+            <div class="card table-card">
+              <div class="table-card-head v2-flex-between">
+                <div class="card-title v2-flex" id="pTableTitle">人员用量表</div>
+                <span class="v2-hint" id="pAsOf"></span>
+              </div>
+              <div class="table-scroll us-scroll"><table class="table stats-table" id="pTable"></table></div>
+              <div class="v2-hint us-foot-hint">点人员下钻到该人该月的任务列表；与月度用量分摊表同一事实表、同一归月与剔除规则，两表合计相等</div>
             </div>
           </section>
 
@@ -73,7 +101,7 @@
                 <div class="card-title">报表订阅</div>
                 <button class="btn btn-primary" id="sNew"><i data-lucide="plus"></i>新建订阅</button>
               </div>
-              <div class="v2-callout us-mb12"><i data-lucide="calendar-clock"></i><span>每月按订阅生成上月「月度用量分摊表（产品线 / 人员 × 通道 × 供应商）」Excel，推送到 Lark 接收人 / 群，并附报表页链接；推送失败重试 3 次，仍失败通知管理员。</span></div>
+              <div class="v2-callout us-mb12"><i data-lucide="calendar-clock"></i><span>每月按订阅生成上月「月度用量分摊表（产品线 × 通道 × 供应商）」与「人员用量表」Excel，推送到 Lark 接收人 / 群，并附报表页链接；推送失败重试 3 次，仍失败通知管理员。</span></div>
               <div class="table-scroll"><table class="table stats-table" id="sTable"></table></div>
             </div>
           </section>
@@ -120,8 +148,8 @@
   </div>
 
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-  <script src="assets/common.js?v=202612111430"></script>
-  <script src="assets/v2-data.js?v=202612111430"></script>
-  <script src="assets/usage.js?v=202612111430"></script>
+  <script src="assets/common.js?v=202612111505"></script>
+  <script src="assets/v2-data.js?v=202612111505"></script>
+  <script src="assets/usage.js?v=202612111505"></script>
 </body>
 </html>

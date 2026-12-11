@@ -8,7 +8,7 @@ const REACH_NAV_ITEMS = [
   { key: 'reach-my-approvals', label: '我的审批', icon: 'clipboard-check', href: 'my-approvals.html' },
   { key: 'reach-strategy', label: '触达策略', icon: 'sliders-horizontal', href: 'strategy.html' },
   { key: 'reach-stats', label: '数据统计', icon: 'bar-chart-3', children: [
-    { key: 'stats-usage', label: '月度用量', href: 'usage.html' },
+    { key: 'stats-usage', label: '月度 / 人员用量', href: 'usage.html' },
     { key: 'stats-task', label: '任务分析', href: 'task-analysis.html' },
     { key: 'stats-channel', label: '通道日报', href: 'channel-daily.html' },
   ] },
