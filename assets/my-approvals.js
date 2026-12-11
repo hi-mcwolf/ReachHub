@@ -6,7 +6,7 @@ const APPROVAL_STATUS = {
   rejected: { label: '已拒绝', cls: 'tag-danger' },
 };
 
-/* 审批单的邮件内容与检测存档（6.9.2：审批页只读展示同一检测面板与采纳 / 忽略记录） */
+/* 审批单的邮件内容（只做内容预览；6.9.2：检测结果只随任务存档，审批页不展示） */
 const MA_IMG = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'><rect width='100%' height='100%' fill='%23dbe4f5'/><text x='50%' y='50%' font-size='64' text-anchor='middle' fill='%236b7a99'>WORLD CUP FINAL</text></svg>";
 const MA_EMAIL_WC = {
   subject: 'Exclusive $50 Offer: Bet & Win!',
@@ -41,13 +41,12 @@ let APPROVAL_RECORDS = [
       { ver: 'v1', user: 'ken@', time: '2026-07-12 10:00', effective: '2026-07-13 16:30', sent: 0 }] } },
   { id: 'AP20260713010', name: 'VIP 生日祝福邮件 · 模板 v1.1', kind: '待我审批', bizType: '模板', channel: '邮件', applicant: 'lily@', appliedAt: '2026-07-13 11:20', status: 'pending', productLine: 'VIP', audience: '-', taskType: '手动发送', category: '营销', timing: '-',
     contentSummary: 'Happy Birthday, {{user_name}}!', template: 'TPL-EMAIL-0018 VIP 生日祝福邮件',
-    emailContent: { subject: 'Happy Birthday, {{user_name}}!', preheader: 'Your exclusive VIP gift awaits', body: '<p>Dear {{user_name}}, on your special day we have prepared an exclusive birthday gift worth {{bonus_amount}}. Log in now to claim it!</p>' },
-    emailRecords: [{ action: '已采纳', desc: 'Footer 换版本为 v1 2026-09', by: 'lily@', time: '2026-07-13 11:18' }] },
+    emailContent: { subject: 'Happy Birthday, {{user_name}}!', preheader: 'Your exclusive VIP gift awaits', body: '<p>Dear {{user_name}}, on your special day we have prepared an exclusive birthday gift worth {{bonus_amount}}. Log in now to claim it!</p>' } },
   { id: 'AP20260714003', name: 'Messenger 社群拉新', kind: '待我审批', channel: 'Messenger', applicant: 'lily@', appliedAt: '2026-07-14 09:20', status: 'pending', productLine: 'Platform Operation Center', audience: '新注册用户', taskType: '手动发送', category: '营销', timing: '定时 · 2026-07-15 10:00',
     contentSummary: '加入官方社群，每日抽奖赢免费竞猜券！', template: '-' },
   { id: 'AP20260713002', name: '世界杯决赛邮件预告', kind: '待我审批', channel: '邮件', applicant: 'ken@', appliedAt: '2026-07-13 15:40', status: 'pending', productLine: 'Content Operation Center', audience: '活跃用户', taskType: '手动发送', category: '营销', timing: '立即发送',
     contentSummary: '决赛之夜即将来临，提前锁定您的冠军竞猜…', template: '世界杯竞猜提醒',
-    emailContent: MA_EMAIL_WC, emailRecords: [{ action: '已忽略', desc: '忽略全部提醒（强提醒 3 · 提醒 2 · 建议 2）', by: 'ken@', time: '2026-07-13 15:38' }] },
+    emailContent: MA_EMAIL_WC },
   { id: 'AP20260712001', name: '沉默用户唤醒短信', kind: '我的申请', channel: 'SMS', applicant: 'marvin@', appliedAt: '2026-07-12 11:05', status: 'pending', productLine: 'VIP', audience: '沉默用户', taskType: '系统调用', taskCode: 'TC-20260712001', category: '营销', timing: '循环 · 每周一 09:00',
     contentSummary: '好久不见！您的老朋友 BingoPlus 为您准备了回归好礼…', template: '流失召回话术' },
   { id: 'AP20260711004', name: 'VIP 充值提醒 Push', kind: '待我审批', channel: 'Push', applicant: 'lily@', appliedAt: '2026-07-11 16:22', status: 'approved', productLine: 'VIP', audience: 'VIP用户', taskType: '手动发送', category: '通知', taskStatus: 'done', timing: '立即发送', reviewedAt: '2026-07-11 17:00', reviewer: 'marvin@',
@@ -56,9 +55,7 @@ let APPROVAL_RECORDS = [
     contentSummary: '尊贵的用户，您的专属回馈礼包已到账，点击查收…', template: '-' },
   { id: 'AP20260709006', name: '新用户欢迎邮件', kind: '我的申请', channel: '邮件', applicant: 'marvin@', appliedAt: '2026-07-09 10:00', status: 'approved', productLine: 'Platform Operation Center', audience: '新注册用户', taskType: '手动发送', category: '营销', taskStatus: 'done', timing: '立即发送', reviewedAt: '2026-07-09 11:30', reviewer: 'lily@',
     contentSummary: '欢迎加入 BingoPlus！完成首充最高可得 100% 加赠…', template: '新用户欢迎',
-    emailContent: MA_EMAIL_WELCOME, emailRecords: [
-      { action: '已采纳', desc: 'E1-1 主题改写：Welcome to BingoPlus, {{user_name}}', by: 'marvin@', time: '2026-07-09 09:52' },
-      { action: '已采纳', desc: 'E1-1 首段改写：Explore this week\'s featured event lineup…', by: 'marvin@', time: '2026-07-09 09:55' }] },
+    emailContent: MA_EMAIL_WELCOME },
 ];
 APPROVAL_RECORDS.forEach(a => {
   a.bizType = a.bizType || '任务';
@@ -328,14 +325,8 @@ function openDetail(id) {
       </div>
     </section>
     ${item.change ? maChangeSection(item) : ''}
-    ${item.emailContent ? '<section class="card detail-group"><h4 class="card-title">内容检测结果</h4><div id="approvalEmailCheck"></div></section>' : ''}
     </div>
   `;
-  if (item.emailContent && typeof renderEmailCheck === 'function') {
-    renderEmailCheck(document.getElementById('approvalEmailCheck'), {
-      ...ecInputFromContent(item.emailContent, item.site), readOnly: true, full: true, records: item.emailRecords || [],
-    });
-  }
 
   mountDetailPreview(document.getElementById('approvalDetailPreview'), [{
     channel: item.channel,

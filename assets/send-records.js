@@ -65,22 +65,20 @@ const SEND_RECORDS = (() => {
         if (status === 'undelivered') { cat = SR_UNDELIVERED_CATS[k % 4]; raw = srCodeFor(cat, r.vendor); }
         if (status === 'expired' || status === 'noReceipt') { cat = 'expired'; raw = { code: '-', msg: status === 'noReceipt' ? '超过回执等待窗口仍无回执' : '超过任务有效期' }; }
 
-        // 短信：直连提交失败经路由重试到聚合供应商（首发 / 重试）
-        const retried = r.channel === 'SMS' && status === 'delivered' && k % 3 === 0 && t.category !== 'OTP';
-        const finalVendor = retried ? 'NXLink' : r.vendor;
-        const finalAccount = retried ? 'BP-NX' : r.account;
+        // 只记最终供应商（短信重试消息计入最终供应商；不区分首发 / 重试，Marvin 2026-12-10）
+        const finalVendor = r.vendor;
+        const finalAccount = r.account;
         const submittedLike = ['submitted', 'delivered', 'undelivered', 'expired', 'noReceipt'].includes(status);
         const attempts = [];
         if (status !== 'blocked' && status !== 'queued' && status !== 'cancelled') {
-          attempts.push({ vendor: r.vendor, account: r.account, time: sendTime, result: retried ? '提交失败' : (status === 'submitFail' ? '提交失败' : '已提交'), code: retried ? 'G-500' : (status === 'submitFail' ? raw.code : '0') });
-          if (retried) attempts.push({ vendor: 'NXLink', account: 'BP-NX', time: sendTime.replace(/:(\d{2})$/, (m, s) => ':' + String((Number(s) + 4) % 60).padStart(2, '0')), result: '已提交', code: '0' });
+          attempts.push({ vendor: r.vendor, account: r.account, time: sendTime, result: status === 'submitFail' ? '提交失败' : '已提交', code: status === 'submitFail' ? raw.code : '0' }); // 仅供时间线
         }
         const text = typeof ver.content === 'string' ? ver.content : '';
         const segs = r.channel === 'SMS' ? (/[^\x00-\x7F]/.test(text) ? (text.length <= 70 ? 1 : Math.ceil(text.length / 67)) : (text.length <= 160 ? 1 : Math.ceil(text.length / 153))) : 1;
         records.push({
           recordId: `S${20260713000 + k * 37}`,
           sendTime, status, cat, rawCode: raw.code, rawMsg: raw.msg,
-          attempt: retried ? '重试' : '首发', attempts,
+          attempts,
           taskId: t.id, taskName: t.name, taskCode: t.taskCode || null, source: t.source, app: t.app || null, operator: t.operator || t.creator,
           category: t.category, site: t.site, productLine: t.productLine, activityId: t.activityId, activityName: t.activityName,
           channel: r.channel, sub: r.sub || null, vendor: finalVendor, account: finalAccount, sender: r.sender || '-',
@@ -138,7 +136,7 @@ function srAttachFallback(records) {
       r.fbRecordId = rid;
       out.push({
         ...r, recordId: rid, sendTime: fbTime, status, cat, rawCode: raw.code, rawMsg: raw.msg,
-        attempt: '首发', attempts: [{ vendor: acc?.vendor, account: fb.account, time: fbTime, result: '已提交', code: '0' }],
+        attempts: [{ vendor: acc?.vendor, account: fb.account, time: fbTime, result: '已提交', code: '0' }],
         channel: 'SMS', sub: null, vendor: acc?.vendor, account: fb.account, sender: fb.sender,
         content: text, contentVersion: 1, title: null, billable: submittedLike ? segs : null,
         vendorMessageId: submittedLike ? `MSG-${(acc?.vendor || 'SMS').replace(/\W/g, '')}-${990000 + fk * 31}` : '-',
@@ -221,7 +219,7 @@ function applyFilters() {
   const recordId = v('fRecordId'), task = v('fTask'), taskCode = v('fTaskCode'), content = v('fContent'), activity = v('fActivity'), user = v('fUser');
   const g = id => document.getElementById(id).value;
   const channel = g('fChannel'), source = g('fSource'), category = g('fCategory'), status = g('fStatus'), cat = g('fCat'),
-    attempt = g('fAttempt'), vendor = g('fVendor'), sender = g('fSender'),
+    vendor = g('fVendor'), sender = g('fSender'),
     fbFlag = g('fFbFlag'), fbStatus = g('fFbStatus'), fbReason = g('fFbReason');
   const statuses = status ? [status] : srPre.statuses;
   const productLines = productLineFilter?.getValue() || [];
@@ -240,7 +238,6 @@ function applyFilters() {
     (!category || r.category === category) &&
     (!statuses.length || statuses.includes(r.status)) &&
     (!cat || r.cat === cat) &&
-    (!attempt || r.attempt === attempt) &&
     (!vendor || r.vendor === vendor) &&
     (!sender || r.account === sender || r.sender === sender) &&
     (!fbFlag || (fbFlag === 'fallback') === !!r.isFallback) &&
@@ -255,7 +252,7 @@ function applyFilters() {
 
 function resetFilters() {
   ['fRecordId', 'fTask', 'fTaskCode', 'fContent', 'fActivity', 'fUser'].forEach(id => document.getElementById(id).value = '');
-  ['fChannel', 'fSource', 'fCategory', 'fStatus', 'fCat', 'fAttempt', 'fVendor', 'fSender', 'fFbFlag', 'fFbStatus', 'fFbReason'].forEach(id => document.getElementById(id).value = '');
+  ['fChannel', 'fSource', 'fCategory', 'fStatus', 'fCat', 'fVendor', 'fSender', 'fFbFlag', 'fFbStatus', 'fFbReason'].forEach(id => document.getElementById(id).value = '');
   productLineFilter?.setValue([]);
   clearPrefilter(false);
   applyFilters();
@@ -324,7 +321,7 @@ function renderTable() {
   const rows = filtered.slice(start, start + PAGE_SIZE);
 
   if (!rows.length) {
-    tbody.innerHTML = `<tr><td colspan="22" class="cell-empty">暂无符合条件的发送记录</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="21" class="cell-empty">暂无符合条件的发送记录</td></tr>`;
   } else {
     tbody.innerHTML = rows.map(r => {
       const cat = srCatLabel(r);
@@ -348,7 +345,6 @@ function renderTable() {
           <td>${srFbInfoCell(r)}</td>
           <td>${catCell}</td>
           <td class="cell-muted"><span title="${esc(r.rawMsg)}">${esc(r.rawCode)}</span></td>
-          <td>${r.attempt === '重试' ? '<span class="tag tag-orange">重试</span>' : '首发'}</td>
           <td class="v2-num">${r.billable == null ? '-' : r.billable}</td>
           <td class="cell-muted">${fmt(r.receiptId)}</td>
           <td>${r.source === 'API' ? '系统调用' : '手动发送'}</td>
@@ -422,11 +418,6 @@ function openSendDetail(recordId) {
   const r = SEND_RECORDS.find(x => x.recordId === recordId);
   const cat = srCatLabel(r);
   const d = (l, v) => `<div class="desc-item"><span class="desc-label">${l}</span><span>${v}</span></div>`;
-  const attempts = r.attempts.length
-    ? `<table class="sr-attempts"><thead><tr><th>次序</th><th>首发 / 重试</th><th>供应商 / 账号</th><th>时间</th><th>结果</th><th>原始码</th></tr></thead><tbody>
-        ${r.attempts.map((a, i) => `<tr><td>${i + 1}</td><td>${i === 0 ? '首发' : '重试'}</td><td>${esc(a.vendor)} / ${esc(a.account || '-')}</td><td>${a.time}</td><td>${esc(a.result)}</td><td>${esc(a.code)}</td></tr>`).join('')}
-      </tbody></table>`
-    : '<div class="v2-hint">未提交供应商，无尝试记录</div>';
 
   const body = document.getElementById('sendDetailBody');
   body.classList.add('drawer-body--split');
@@ -466,7 +457,6 @@ function openSendDetail(recordId) {
         ${d('建议动作', cat ? esc(cat.action) : '-')}
         ${d('原始码', esc(r.rawCode))}
         ${d('原始描述', esc(r.rawMsg))}
-        ${d('首发 / 重试', r.attempt)}
         ${d('最终供应商', esc(fmt(r.vendor)))}
         ${d('最终账号', esc(fmt(r.account)))}
         ${d('发送方标识', esc(fmt(r.sender)))}
@@ -476,10 +466,6 @@ function openSendDetail(recordId) {
       </div>
     </section>
     ${srFbDetail(r)}
-    <section class="card detail-group">
-      <h4 class="card-title">尝试记录</h4>
-      ${attempts}
-    </section>
     <section class="card detail-group">
       <h4 class="card-title">日志时间线</h4>
       ${buildTimeline(r)}

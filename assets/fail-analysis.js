@@ -1,6 +1,6 @@
 /* 失败原因分析组件（PRD 6.3.3；通道日报下钻 6.4.2 复用）
  * 失败分类 / 阶段 / 建议动作取 6.1.4 失败码映射表；原始码为演示数据。
- * 原子行格式：{ stage, cat, code, text, vendor, account, sender, channel, task, prefix, count } */
+ * 原子行格式：{ stage, cat, code, text, vendor, account, sender, channel, task, count }；分析维度由调用方定（失败分类 / 供应商 / 通道 / 任务） */
 
 /* ---- 6.1.4 统一失败分类 → 阶段 / 建议动作 ---- */
 const FA_CATS = [

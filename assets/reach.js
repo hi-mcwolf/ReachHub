@@ -35,15 +35,12 @@ const VIBER_BOT_OPTIONS = [
 
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
-/* 审批单的邮件内容与检测存档（6.9.2 场景：运营决定照发，审批人只读查看） */
+/* 审批单的邮件内容（只做内容预览；6.9.2：检测结果只随任务存档，审批页不展示） */
 const HOME_DEMO_EMAIL = {
   subject: 'Exclusive $50 Offer: Bet & Win!',
   preheader: "Don't miss the biggest jackpot of the week",
   body: '<p><img src="data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'1200\' height=\'600\'><rect width=\'100%\' height=\'100%\' fill=\'%23dbe4f5\'/><text x=\'50%\' y=\'50%\' font-size=\'64\' text-anchor=\'middle\' fill=\'%236b7a99\'>WORLD CUP FINAL · BET &amp; WIN</text></svg>" alt="" width="1200" height="600"></p><p>World Cup final night is here. Lock in your champion prediction before kick-off.</p>',
 };
-const HOME_DEMO_EMAIL_RECORDS = [
-  { action: '已忽略', desc: '忽略全部提醒（强提醒 3 · 提醒 2 · 建议 2）', by: 'ken@', time: '2026-07-13 15:38' },
-];
 const APPROVAL_QUEUE = [
   { id: 'AP20260714003', name: 'Messenger 社群拉新', channel: 'Messenger', appliedAt: '2026-07-14 09:20',
     creator: 'lily@', audience: '新注册用户', taskType: '手动发送', timing: '定时 · 2026-07-15 10:00', category: '营销', site: 'bp-growth',
@@ -51,7 +48,7 @@ const APPROVAL_QUEUE = [
   { id: 'AP20260713002', name: '世界杯决赛邮件预告', channel: '邮件', appliedAt: '2026-07-13 15:40',
     creator: 'ken@', audience: '活跃用户', taskType: '手动发送', timing: '立即发送', category: '营销', site: 'bp-growth',
     contentSummary: '决赛之夜即将来临，提前锁定您的冠军竞猜…', template: '世界杯竞猜提醒',
-    emailContent: HOME_DEMO_EMAIL, emailRecords: HOME_DEMO_EMAIL_RECORDS },
+    emailContent: HOME_DEMO_EMAIL },
   { id: 'AP20260712001', name: '沉默用户唤醒短信', channel: 'SMS', appliedAt: '2026-07-12 11:05',
     creator: 'marvin@', audience: '沉默用户', taskType: '系统调用', taskCode: 'TC-20260712001', timing: '循环 · 每周一 09:00', category: '营销', site: 'bp-vip',
     contentSummary: '好久不见！您的老朋友 BingoPlus 为您准备了回归好礼…', template: '流失召回话术' },
@@ -93,7 +90,7 @@ let editingTaskId = null;
 const CFG_ROWS = ['rowAudience', 'rowTiming', 'rowContent'];
 
 /* ================= 二期：新建 / 编辑任务表单改造 =================
- * 6.1.2 产品线取 site id、任务类型（手动发送 / 系统调用）与任务code 保持一期；6.5.5 到点占位；6.6.3 提交前 ETA 预览；6.9.2 邮件检测面板 */
+ * 6.1.2 产品线取 site id、任务类型（手动发送 / 系统调用）与任务code 保持一期；6.9.2 邮件检测面板（提交前 ETA 预览已删，Marvin 2026-12-10） */
 const RH_CH_V2 = { sms: 'SMS', email: '邮件', push: 'Push', inbox: '站内信', viber: 'Viber Biz', messenger: 'Messenger Bot', whatsapp: 'WhatsApp' }; /* 无 IM 通道；Viber 按内容「渠道」、Messenger 按发送账号（Bot / 主页）区分 Biz / Bot */
 const RH_CAT_HINT = {
   营销: '营销类：按营销频控、DND 与退订名单过滤；邮件通道执行内容检测（只提醒不阻断）',
@@ -104,7 +101,6 @@ const RH_SENDABLE_RATIO = 0.92;   /* 近 30 天该产品线该通道可推送比
 const RH_LEGACY_TPS = { 邮件: 300, Push: 800, 站内信: 1000, 'Viber Biz': 20, 'Viber Bot': 20, 'Messenger Biz': 20, 'Messenger Bot': 20, WhatsApp: 20 };  /* 未接入任务级调度通道的估算吞吐（mock） */
 const RH_FILE_EST = 5000;         /* 上传文件的预估人数（mock，按文件行数） */
 let panelEmailCheck = null;
-let rhEtaTimer = null;
 
 function rhChannelLabel(c) { if (c === 'viber') return (typeof draft !== 'undefined' && draft?.perChannel?.viber?.content?.channel === 'bot') ? 'Viber Bot' : 'Viber Biz'; if (c === 'messenger') { const acc = (typeof draft !== 'undefined' && draft?.perChannel?.messenger?.content?.account) || ''; return /Bot/i.test(acc) || !acc ? 'Messenger Bot' : 'Messenger Biz'; } return RH_CH_V2[c] || c; }
 function rhSiteOf(value) {
@@ -157,48 +153,6 @@ function rhQueueFor(site, ch) {
   }).filter(r => r.tps);
   if (!rows.length) return null;
   return rows.sort((x, y) => x.waitSec - y.waitSec)[0]; /* 多账号取深度最小者 */
-}
-
-/* 6.6.3 提交前 ETA 预览：选定产品线、通道、人群后显示；只给时间，不出现位置 / 前方条数 / 让行信息 */
-function rhEtaLines() {
-  if (!draft || isSystemTask()) return [];
-  const site = rhCurrentSite();
-  const people = rhAudienceCount();
-  if (!site || !people) return [];
-  const bl = V2_PRODUCT_LINES.find(p => p.siteId === site)?.bl || '';
-  const now = new Date();
-  return draft.channels.map(c => {
-    const q = rhQueueFor(site, c);
-    if (!q) return null; /* 调度器无数据时不显示 */
-    const timing = draft.perChannel[c]?.timing;
-    const self = Math.round(people * RH_SENDABLE_RATIO);
-    const est = q.estimated ? '（估算）' : '';
-    const waitMin = Math.max(1, Math.round(q.waitSec / 60));
-    const durMs = Math.max(60, self / q.tps) * 1000;
-    if (timing?.type === 'scheduled' && timing.datetime) {
-      const plan = new Date(timing.datetime);
-      const clear = new Date(now.getTime() + q.waitSec * 1000);
-      const start = isNaN(plan) ? clear : new Date(Math.max(plan.getTime(), clear.getTime()));
-      return { scheduled: true, text: `${rhChannelLabel(c)} · ${bl}：预计 ${rhFmtTime(start)} 开始${est}（计划时间与队列清空取较晚者），按预估人数 ${fmtN(people)} 推算 ${rhFmtTime(new Date(start.getTime() + durMs))} 完成${est}。` };
-    }
-    const start = new Date(now.getTime() + q.waitSec * 1000);
-    return { scheduled: false, text: `当前 ${rhChannelLabel(c)} · ${bl} 队列排队约 ${waitMin} 分钟；按预估人数 ${fmtN(people)} 推算：预计 ${rhFmtTime(start)} 开始、${rhFmtTime(new Date(start.getTime() + durMs))} 完成${est}。` };
-  }).filter(Boolean);
-}
-function renderEtaPreview() {
-  const host = document.getElementById('ntEtaPreview');
-  if (!host) return;
-  const lines = rhEtaLines();
-  host.hidden = !lines.length;
-  if (!lines.length) { host.innerHTML = ''; return; }
-  const tail = lines.some(l => !l.scheduled) ? '如需更早送达可联系管理员或改为定时。' : '';
-  host.innerHTML = `<div class="v2-callout"><i data-lucide="info"></i><div class="nt-eta-lines">
-    ${lines.map(l => `<span>${esc(l.text)}</span>`).join('')}${tail ? `<span>${tail}</span>` : ''}</div></div>`;
-  refreshIcons();
-}
-function scheduleEtaPreview() {
-  clearTimeout(rhEtaTimer);
-  rhEtaTimer = setTimeout(renderEtaPreview, 500); /* 防抖 500 ms */
 }
 
 /* 6.5.5 到点占位：仅发送时机 = 定时 且具备「队列管理」权限时可见；短信以外未接入调度的通道置灰 */
@@ -264,17 +218,17 @@ function rhActiveReserves() {
     .map(c => ({ c, info: rhReserveInfo(c) })).filter(r => r.info.enabled);
 }
 
-/* 6.9.2 邮件检测：提交按钮旁「强提醒 N」 */
+/* 6.9.2 邮件检测：编辑中不实时检测；检测后（重新检测 / 提交）提交按钮旁「强提醒 N」 */
 function rhEmailCheckInput() {
   const c = draft?.perChannel?.email?.content;
   if (!c) return null;
-  return { ...ecInputFromContent(c, rhCurrentSite()), footerVersion: draft.emailFooter || '' };
+  return ecInputFromContent(c, rhCurrentSite());
 }
 function renderSubmitBadge() {
   const host = document.getElementById('ntCheckBadge');
   if (!host) return;
-  const input = draft?.channels.includes('email') && typeof ecAnalyze === 'function' ? rhEmailCheckInput() : null;
-  host.innerHTML = input && (input.subject || input.bodyHtml) ? ecBadgeHtml(ecAnalyze(input).counts) : '';
+  const r = draft?.channels.includes('email') ? draft.emailCheck : null;
+  host.innerHTML = r?.counts && r.checked !== false && typeof ecBadgeHtml === 'function' ? ecBadgeHtml(r.counts) : '';
 }
 function mountEmailCheckFor(editorHost) {
   panelEmailCheck?.destroy();
@@ -286,6 +240,7 @@ function mountEmailCheckFor(editorHost) {
   editorHost.after(host);
   panelEmailCheck = renderEmailCheck(host, {
     ...rhEmailCheckInput(),
+    checked: !!draft.emailCheck?.counts && draft.emailCheck.checked !== false,
     records: draft.emailCheck?.records || [],
     onApply: (field, value) => {
       const v = panelContentEditor.getValue();
@@ -297,12 +252,12 @@ function mountEmailCheckFor(editorHost) {
       renderRows();
     },
     onIgnore: res => { draft.emailCheck = res; },
-    onFooterChange: ver => { draft.emailFooter = ver; draft.emailCheck = panelEmailCheck.getResult(); renderSubmitBadge(); },
+    onCheck: res => { draft.emailCheck = res; renderSubmitBadge(); },
   });
 }
 function rhArchiveEmailCheck() {
   if (!draft.channels.includes('email') || typeof ecAnalyze !== 'function') return null;
-  const res = ecAnalyze(rhEmailCheckInput(), { full: true }); /* 提交时全量检测（含 AI 语义与评分） */
+  const res = ecAnalyze(rhEmailCheckInput(), { full: true }); /* 提交时检测（词库；AI / 评分 P1），结果只随任务存档 */
   const records = draft.emailCheck?.records || [];
   return { ...res, records, ignored: records.some(r => r.action === '已忽略') };
 }
@@ -329,7 +284,6 @@ function rhAfterRender() {
   syncPlMeta();
   renderReserveField();
   renderSubmitBadge();
-  scheduleEtaPreview();
 }
 
 /* 三个页面（首页 / 任务记录 / 模板管理）共用同一份抽屉 DOM：运行时改造为二期字段 */
@@ -373,7 +327,7 @@ function upgradeTaskDrawerV2() {
   /* 任务类型（手动发送 / 系统调用）与任务 code 保持一期表单（Marvin 2026-11-12）；任务来源 / 消息类别不在表单录入 */
   const timingField = document.getElementById('ntTimingField');
   if (timingField && !document.getElementById('ntReserveField')) {
-    timingField.insertAdjacentHTML('afterend', '<div class="field" id="ntReserveField" hidden></div><div class="nt-eta" id="ntEtaPreview" hidden></div>');
+    timingField.insertAdjacentHTML('afterend', '<div class="field" id="ntReserveField" hidden></div>');
   }
   const submit = document.getElementById('createTaskBtn');
   if (submit && !document.getElementById('ntCheckBadge')) submit.insertAdjacentHTML('beforebegin', '<span id="ntCheckBadge"></span>');
@@ -704,12 +658,6 @@ function bindApprovalQueueActions() {
   });
 }
 
-/* 预计完成（PRD 6.6.2）：HH:mm ± 区间；估算标记 hover 说明原因。运营可见，不展示排队位置 */
-function homeEtaHtml(t) {
-  if (!t.estFinish) return '-';
-  return `${t.estFinish}<span class="v2-pm">±${t.estRange || 1} 分</span>${t.estimated ? `<span class="v2-est" title="${esc(t.estimated)}">估算</span>` : ''}`;
-}
-
 function renderRunningTasksTable() {
   const body = document.getElementById('runningTaskBody');
   const hint = document.querySelector('.home-sections .card:last-of-type .home-section-hint b');
@@ -723,7 +671,6 @@ function renderRunningTasksTable() {
         <span class="progress"><span class="progress-inner" style="width:${t.progress}%"></span></span>
         <span class="pct">${t.progress}%</span>
       </td>
-      <td>${homeEtaHtml(t)}</td>
     </tr>
   `).join('');
   if (hint) hint.textContent = String(RUNNING_TASKS.length);
@@ -822,7 +769,6 @@ function openHomeTaskDetail(id, kind) {
         <div class="desc-item"><span class="desc-label">创建人</span><span>${item.creator}</span></div>
         <div class="desc-item"><span class="desc-label">创建时间</span><span>${isApproval ? item.appliedAt : item.createdAt}</span></div>
         <div class="desc-item"><span class="desc-label">任务状态</span><span>${statusTag}</span></div>
-        ${isApproval ? '' : `<div class="desc-item"><span class="desc-label desc-label-with-tip">预计完成${tipIcon('按当前通道吞吐推算，供参考；通道繁忙或供应商波动时会变化')}</span><span>${homeEtaHtml(item)}</span></div>`}
         <div class="desc-item"><span class="desc-label">审批状态</span><span>${approvalTag}</span></div>
         <div class="desc-item"><span class="desc-label">审批人</span><span>${isApproval ? '-' : hfmt(item.approver)}</span></div>
         <div class="desc-item"><span class="desc-label">审批时间</span><span>${isApproval ? '-' : hfmt(item.approvedAt)}</span></div>
@@ -844,13 +790,7 @@ function openHomeTaskDetail(id, kind) {
       </div>
     </section>
     ${execSection}
-    ${item.emailContent ? '<section class="card detail-group"><h4 class="card-title">内容检测结果</h4><div id="homeDetailEmailCheck"></div></section>' : ''}
     </div>`;
-  if (item.emailContent && typeof renderEmailCheck === 'function') {
-    renderEmailCheck(document.getElementById('homeDetailEmailCheck'), {
-      ...ecInputFromContent(item.emailContent, site), readOnly: true, full: true, records: item.emailRecords || [],
-    });
-  }
 
   mountDetailPreview(document.getElementById('homeDetailPreview'), [{
     channel: item.channel,

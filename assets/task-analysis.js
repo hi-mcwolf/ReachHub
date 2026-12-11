@@ -1,6 +1,8 @@
 /* 任务分析（PRD 6.3.3）+ AI 失败诊断（6.3.4，P1）
  * 漏斗口径 = 4.4.5 恒等式（v2Funnel）；失败 = 过滤用户数 + 推送至供应商失败条数 + 供应商推送失败条数 + 过期条数 + 供应商未确认条数。
- * 创建日期、供应商拆分、号段前缀、同产品线同通道历史均为演示数据。模板不与任务关联（D33），不参与筛选与对比。 */
+ * 创建日期、供应商拆分均为演示数据。模板不与任务关联（D33），不参与筛选。
+ * 减法（Marvin 2026-12-10）：维度只留 失败分类 / 供应商 / 通道 / 任务；删同产品线同通道历史对比、同任务供应商对比；按活动聚合降 P1（TA_ACTIVITY_SCOPE）。 */
+const TA_ACTIVITY_SCOPE = false; // 按活动聚合（P1，MMS 活动接口上线后启用）
 
 const TA_TODAY = '2026-07-13';
 const TA_MAX_TASKS = 20;
@@ -23,11 +25,9 @@ const TA_TEMPLATES = {
   'TPL-MAIL-0003': '周报邮件', 'TPL-PUSH-0009': 'VIP 生日礼包',
 };
 const TA_SITE_SENDER = { 'bp-growth': 'BPGROWTH', 'bp-poc': 'BPPLATFORM', 'bp-coc': 'BPCONTENT', 'bp-vip': 'BPVIP', gamezone: 'GAMEZONE', arenaplus: 'ARENAPLUS' };
-const TA_PREFIX_W = { '0917': 24, '0905': 18, '0927': 15, '0918': 14, '0998': 11, '0947': 10, '0966': 8 };
 const TA_RETRY_VENDOR = 'NXLink';
 const TA_RETRY_ACCOUNT = 'AGG-01';
-const TA_CH_MEAN = { SMS: 95.8, 邮件: 96.4, Push: 93.5, 站内信: 99.5, 'Viber Biz': 90.2, 'Viber Bot': 91.0, 'Messenger Biz': 90.0, 'Messenger Bot': 89.5, WhatsApp: 92.0 }; // 近 30 天同通道均值（演示）
-const TA_DIMS = { stage: '阶段', cat: '失败分类', code: '原始码', vendor: '供应商', account: '账号', sender: 'Sender', channel: '通道', task: '任务', prefix: '号段前缀' };
+const TA_DIMS = { cat: '失败分类', vendor: '供应商', channel: '通道', task: '任务' }; // 原始码在失败分类行展开中查看
 const TA_SUBMIT_W = { 账号鉴权或余额: 1, 模板或签名无效: 1.5, 号段或目标不支持: 2, 内容被供应商拒绝: 2.5, 供应商限流: 2, 供应商网关故障: 1 };
 const TA_UNDELIV_W = { 号码或地址无效: 55, 用户不可达: 18, 运营商或平台拦截: 14, 用户拒收: 6, 终端或网络超时: 4, 未分类: 3 };
 const TA_UNDELIV_W_AGG = { 号码或地址无效: 30, 用户不可达: 14, 运营商或平台拦截: 38, 用户拒收: 4, 终端或网络超时: 6, 未分类: 8 };
@@ -61,7 +61,7 @@ function taVendorParts(t, f) {
 }
 function taPartSubmitted(p) { return p.delivered + p.undelivered + p.noReceipt + p.waiting; }
 
-/* 失败原子行（含原始码、号段前缀） */
+/* 失败原子行（含原始码） */
 function taAtoms(t) {
   const f = taFunnel(t); const sender = TA_SITE_SENDER[t.site] || '-';
   const base = { task: t.id, channel: t.channel, sender };
@@ -74,8 +74,7 @@ function taAtoms(t) {
     rows = rows.concat(faExpand(b, { 供应商未确认: p.noReceipt }));
   });
   if (f.expired) rows = rows.concat(faExpand({ ...base, vendor: FA_NO_VENDOR, account: FA_NO_VENDOR }, { 过期: f.expired }));
-  if (t.channel !== 'SMS') return rows.map(r => ({ ...r, prefix: '-' }));
-  return rows.flatMap(r => Object.entries(faSplit(r.count, TA_PREFIX_W)).filter(([, n]) => n).map(([prefix, n]) => ({ ...r, prefix, count: n })));
+  return rows;
 }
 
 function taSumFunnel(tasks) {
@@ -185,7 +184,7 @@ function taAnalyze() {
   TA.ids = ids; TA.stage = null;
   document.getElementById('taResult').hidden = false;
   if (!ids.length) { taRenderEmptyScope(); return; }
-  taRenderFunnel(); taRenderDimSelects(); taRenderFail(); taRenderCompare(); taRenderAi();
+  taRenderFunnel(); taRenderDimSelects(); taRenderFail(); taRenderAi();
   refreshIcons();
 }
 function taScopeTasks() { return TA.ids.map(v2Task).filter(Boolean); }
@@ -193,7 +192,7 @@ function taRenderEmptyScope() {
   document.getElementById('taScopeLine').textContent = '范围内无任务';
   document.getElementById('taRates').innerHTML = '';
   document.getElementById('taFunnel').innerHTML = '<div class="fa-empty" style="color:var(--text-3)">当前条件下没有任务，请调整范围</div>';
-  ['taFailTable', 'taCmpMain', 'taVendorCmp', 'taAi'].forEach(id => { document.getElementById(id).innerHTML = ''; });
+  ['taFailTable', 'taAi'].forEach(id => { document.getElementById(id).innerHTML = ''; });
   document.getElementById('taFailTotal').textContent = '';
 }
 function taDrill(extra = {}) {
@@ -242,17 +241,14 @@ function taFocusStage(stage) {
 
 /* ---- 失败原因分析表 ---- */
 function taRenderDimSelects() {
-  const hasSms = taScopeTasks().some(t => t.channel === 'SMS');
-  if (!hasSms) { if (TA.rowDim === 'prefix') TA.rowDim = 'cat'; if (TA.colDim === 'prefix') TA.colDim = TA.rowDim === 'vendor' ? 'cat' : 'vendor'; }
-  const opts = sel => Object.entries(TA_DIMS).map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''} ${k === 'prefix' && !hasSms ? 'disabled' : ''}>${l}${k === 'prefix' ? '（仅 SMS）' : ''}</option>`).join('');
+  if (!TA_DIMS[TA.rowDim]) TA.rowDim = 'cat'; if (!TA_DIMS[TA.colDim] || TA.colDim === TA.rowDim) TA.colDim = TA.rowDim === 'vendor' ? 'cat' : 'vendor';
+  const opts = sel => Object.entries(TA_DIMS).map(([k, l]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${l}</option>`).join('');
   document.getElementById('taRowDim').innerHTML = opts(TA.rowDim);
   document.getElementById('taColDim').innerHTML = opts(TA.colDim);
 }
 function taLabel(dim, v) {
   if (dim === 'task') return taTaskLabel(v);
   if (dim === 'vendor' && v === FA_NO_VENDOR) return '无（发送前拦截）';
-  if (dim === 'account' && v === FA_NO_VENDOR) return '无（发送前拦截）';
-  if (dim === 'prefix' && v === '-') return '非 SMS';
   return v;
 }
 function taFailAtoms() {
@@ -274,71 +270,6 @@ function taOnDimChange(which) {
   TA.rowDim = r; TA.colDim = c; taRenderFail();
 }
 
-/* ---- 对比区 ---- */
-function taPeerHistory(key) {
-  return Array.from({ length: 10 }, (_, i) => ({ id: `${key}·${String(i + 1).padStart(2, '0')}`, date: `06-${String(2 + i * 3).padStart(2, '0')}`, rate: 95.7 + faRand(key + i) * 1.4 }));
-}
-function taCompareInfo() {
-  const tasks = taScopeTasks(); const f = taSumFunnel(tasks); const cur = taRate.del(f);
-  const keys = [...new Set(tasks.map(t => `${t.site}|${t.channel}`))];
-  if (keys.length === 1 && cur != null) {
-    const hist = taPeerHistory(keys[0]); const mean = hist.reduce((s, h) => s + h.rate, 0) / hist.length;
-    return { mode: 'peer', key: keys[0], site: tasks[0].site, channel: tasks[0].channel, hist, mean, cur, f };
-  }
-  const chs = [...new Set(tasks.map(t => t.channel))];
-  return { mode: 'tasks', cur, f, mean: chs.length === 1 ? TA_CH_MEAN[chs[0]] : null, meanLabel: chs.length === 1 ? `近 30 天 ${chs[0]} 均值` : '' };
-}
-function taRenderCompare() {
-  const info = taCompareInfo(); const box = document.getElementById('taCmpMain');
-  if (info.mode === 'peer') {
-    const diff = info.cur - info.mean; const bad = diff <= -2;
-    const vals = info.hist.map(h => h.rate).concat(info.cur); const labels = info.hist.map(h => h.date).concat('本次');
-    const max = Math.max(...vals); const min = Math.min(...vals) - 3;
-    box.innerHTML = `<b class="ta-sub-title">同产品线同通道近 10 个已完成任务 推送成功率趋势</b> <span class="v2-hint">${esc(plName(info.site))} · ${esc(info.channel)}</span>
-      <div class="ta-spark">${vals.map((v, i) => `<div class="ta-spark-col${i === vals.length - 1 ? (bad ? ' cur bad' : ' cur') : ''}" title="${esc(labels[i])}：${v.toFixed(1)}%"><span>${v.toFixed(1)}</span><i style="height:${((v - min) / (max - min) * 90 + 10).toFixed(0)}%"></i><em>${esc(labels[i])}</em></div>`).join('')}</div>
-      <div class="ta-cmp-line">本次 <b class="${bad ? 'text-danger' : ''}">${info.cur.toFixed(1)}%</b> ${diff < 0 ? '↓ 低于' : '↑ 高于'}均值 ${info.mean.toFixed(1)}%（${diff >= 0 ? '+' : ''}${diff.toFixed(1)} 个百分点）${bad ? ' <span class="tag tag-danger">低于均值 2 个百分点以上</span>' : ''}</div>`;
-    document.getElementById('taCmpTitle').textContent = '对比 · 同产品线同通道历史';
-  } else {
-    const tasks = taScopeTasks();
-    const rows = tasks.map(t => { const r = taRate.del(taFunnel(t)); return { label: taTaskLabel(t.id), value: r || 0, text: taPctTxt(r), cls: r == null ? 'gray' : '' }; });
-    box.innerHTML = `<b class="ta-sub-title">范围内各任务推送成功率</b> <span class="v2-hint">范围内任务的产品线或通道不一致，展示各任务对比</span>
-      <div style="margin-top:12px">${faBarList(rows, 100)}</div>
-      <div class="ta-cmp-line">合计 <b>${taPctTxt(info.cur)}</b>${info.mean != null && info.cur != null ? `，${info.meanLabel} ${info.mean.toFixed(1)}%` : ''}</div>`;
-    document.getElementById('taCmpTitle').textContent = '对比 · 范围内任务';
-  }
-  const sel = document.getElementById('taVendorTask');
-  const tasks = taScopeTasks();
-  sel.innerHTML = `<option value="">范围内合计</option>` + tasks.map(t => `<option value="${t.id}">${esc(taTaskLabel(t.id))}</option>`).join('');
-  sel.value = tasks.length === 1 ? tasks[0].id : '';
-  taRenderVendorCmp();
-}
-function taRenderVendorCmp() {
-  const tid = document.getElementById('taVendorTask').value;
-  const tasks = tid ? [v2Task(tid)] : taScopeTasks();
-  document.getElementById('taVendorTitle').textContent = tid ? '同任务不同供应商对比' : '供应商对比（范围内合计）';
-  const agg = {};
-  tasks.forEach(t => {
-    const f = taFunnel(t);
-    taVendorParts(t, f).forEach(p => {
-      const a = agg[p.vendor] || (agg[p.vendor] = { vendor: p.vendor, submitted: 0, submitFail: 0, delivered: 0, undelivered: 0, retry: 0, sms: t.channel === 'SMS' });
-      a.submitted += taPartSubmitted(p); a.submitFail += p.submitFail; a.delivered += p.delivered; a.undelivered += p.undelivered; a.retry += p.retry || 0;
-    });
-  });
-  const atoms = tasks.flatMap(taAtoms).filter(a => a.vendor !== FA_NO_VENDOR);
-  const topCat = v => { const m = {}; atoms.filter(a => a.vendor === v).forEach(a => { m[a.cat] = (m[a.cat] || 0) + a.count; }); const s = Object.values(m).reduce((x, y) => x + y, 0); const e = Object.entries(m).sort((a, b) => b[1] - a[1])[0]; return e ? `${e[0]} ${pct(e[1], s, 0)}` : '-'; };
-  const list = Object.values(agg).filter(a => a.submitted + a.submitFail > 0).sort((a, b) => b.submitted - a.submitted);
-  if (!list.length) { document.getElementById('taVendorCmp').innerHTML = '<div class="fa-empty" style="color:var(--text-3)">尚无提交至供应商的消息</div>'; return; }
-  const best = Math.max(...list.map(a => (a.submitted ? a.delivered / a.submitted : 0)));
-  document.getElementById('taVendorCmp').innerHTML = `<div class="table-scroll"><table class="table stats-table"><thead><tr>
-    <th>供应商</th><th class="v2-num">推送至供应商条数</th><th class="v2-num">首发 / 重试</th><th class="v2-num">推送至供应商失败条数</th><th class="v2-num">供应商受理率</th><th class="v2-num">推送成功率</th><th class="v2-num">供应商确认率</th><th>主要失败分类</th></tr></thead><tbody>
-    ${list.map(a => { const d = a.submitted ? a.delivered / a.submitted : 0; return `<tr${d < best - .02 ? ' class="v2-row-warn"' : ''}><td>${esc(a.vendor)}${a.retry && a.retry === a.submitted ? ' <span class="tag tag-gray-outline">重试</span>' : ''}</td>
-      <td class="v2-num"><a class="fa-cell" href="${taDrill({ task: tid || TA.ids.join(','), vendor: a.vendor, status: '已提交' })}">${fmtN(a.submitted)}</a></td>
-      <td class="v2-num">${a.sms ? `${fmtN(a.submitted - a.retry)} / ${fmtN(a.retry)}` : '-'}</td>
-      <td class="v2-num">${fmtN(a.submitFail)}</td><td class="v2-num">${pct(a.submitted, a.submitted + a.submitFail)}</td>
-      <td class="v2-num"><b>${pct(a.delivered, a.submitted)}</b></td><td class="v2-num">${pct(a.delivered + a.undelivered, a.submitted)}</td><td>${esc(topCat(a.vendor))}</td></tr>`; }).join('')}
-    </tbody></table></div><div class="v2-hint" style="margin-top:6px">短信经直连供应商推送失败后转聚合供应商的记为重试，计入最终供应商；推送成功率低于最优供应商 2 个百分点以上的行标黄</div>`;
-}
-
 /* ---- AI 失败诊断（6.3.4，P1）：输入只含聚合数字与分类名 ---- */
 function taDiagnose() {
   const atoms = taScopeTasks().flatMap(taAtoms);
@@ -348,17 +279,15 @@ function taDiagnose() {
   const vendorFail = Object.values(combos).reduce((s, v) => s + v, 0);
   const top = Object.entries(combos).sort((a, b) => b[1] - a[1]);
   if (!top.length) return null;
-  const [vendor, cat] = top[0][0].split('|'); const info = taCompareInfo();
+  const [vendor, cat] = top[0][0].split('|'); const cur = taRate.del(taSumFunnel(taScopeTasks()));
   const share = top[0][1] / vendorFail * 100;
-  const diff = info.mean != null && info.cur != null ? info.cur - info.mean : null;
-  const diffTxt = diff == null ? '' : `，推送成功率${diff < 0 ? '低于' : '高于'}${info.mode === 'peer' ? '同产品线同通道' : '同通道'}均值${Math.abs(diff).toFixed(1)}个点`;
-  let text = `主因：${vendor}「${cat}」占供应商侧失败${share.toFixed(0)}%${diffTxt}；建议${faCat(cat).action}。`;
-  if (text.length > 60) text = `主因：${vendor}「${cat}」占${share.toFixed(0)}%${diffTxt}；建议${faCat(cat).action}。`.slice(0, 60);
+  let text = `主因：${vendor}「${cat}」占供应商侧失败${share.toFixed(0)}%；建议${faCat(cat).action}。`;
+  if (text.length > 60) text = `主因：${vendor}「${cat}」占${share.toFixed(0)}%；建议${faCat(cat).action}。`.slice(0, 60);
   return { text, basis: [
     ['范围内失败总数', fmtN(total)], ['其中供应商侧失败（推送至供应商失败条数 + 供应商推送失败条数 + 供应商未确认条数）', fmtN(vendorFail)],
     ['主因组合', `${vendor} × ${cat}：${fmtN(top[0][1])}（${share.toFixed(1)}%）`],
     ['第二组合', top[1] ? `${top[1][0].replace('|', ' × ')}：${fmtN(top[1][1])}（${(top[1][1] / vendorFail * 100).toFixed(1)}%）` : '-'],
-    ['本次推送成功率', taPctTxt(info.cur)], [info.mode === 'peer' ? '同产品线同通道近 10 个任务均值' : (info.meanLabel || '历史均值'), info.mean != null ? info.mean.toFixed(1) + '%' : '-'],
+    ['本次推送成功率', taPctTxt(cur)],
     ['建议动作来源', '失败码映射表（6.1.4）'],
   ] };
 }
@@ -368,7 +297,7 @@ function taRenderAi() {
   try { d = taDiagnose(); } catch (e) { d = undefined; }
   if (d === null) { box.innerHTML = ''; return; }
   const head = `<div class="ta-ai-head"><span class="tag tag-ai"><i data-lucide="sparkles"></i>AI 生成</span><b>失败诊断</b> <span class="tag tag-gray-outline">P1</span>
-    <span class="v2-hint">基于失败原因表与对比区的聚合数字生成，不读取消息内容</span>
+    <span class="v2-hint">基于失败原因表的聚合数字生成，不读取消息内容</span>
     <button class="link-btn" id="taAiFold" type="button" style="margin-left:auto">收起</button></div>`;
   if (d === undefined) { box.innerHTML = `${head}<div class="ta-ai-body v2-muted">诊断生成失败，可稍后重试；不影响其他分析结果。</div>`; refreshIcons(); return; }
   box.innerHTML = `${head}<div class="ta-ai-body" id="taAiBody"><div class="ta-ai-text">${esc(d.text)}</div>
@@ -390,7 +319,7 @@ function taCurrentView() {
     cond: { range: document.getElementById('taRange').value, from: document.getElementById('taFrom').value, to: document.getElementById('taTo').value, pl: TA.ms.pl.get(), ch: TA.ms.ch.get(), tpl: TA.ms.tpl.get() } };
 }
 function taApplyView(v) {
-  taSetScope(v.scope); TA.tasks = v.tasks || []; taRenderTaskTags();
+  taSetScope(v.scope === 'activity' && !TA_ACTIVITY_SCOPE ? 'tasks' : v.scope); TA.tasks = v.tasks || []; taRenderTaskTags();
   taSetActivity(v.activity || ''); TA.actOff = new Set(v.actOff || []); taRenderActTasks();
   TA.rowDim = v.rowDim || 'cat'; TA.colDim = v.colDim || 'vendor';
   const c = v.cond || {};
@@ -420,6 +349,9 @@ function taReset() {
   document.getElementById('taResult').hidden = true;
 }
 function taInitFilters() {
+  if (!TA_ACTIVITY_SCOPE) { /* 按活动聚合 P1：隐藏入口 */
+    const r = document.querySelector('input[name="taScope"][value="activity"]'); if (r) r.closest('label').style.display = 'none';
+  }
   TA.ms.pl = faMultiSelect(document.getElementById('taPl'), { options: V2_PRODUCT_LINES.filter(p => p.status === '启用').map(p => ({ v: p.siteId, l: p.name, grp: `业务线 ${p.bl}`, sub: true })) });
   TA.ms.ch = faMultiSelect(document.getElementById('taCh'), { options: V2_CHANNELS.map(c => ({ v: c, l: c })) });
   TA.ms.tpl = faMultiSelect(document.getElementById('taTpl'), { options: Object.entries(TA_TEMPLATES).map(([k, n]) => ({ v: k, l: `${k} ${n}` })) });
@@ -445,7 +377,6 @@ function taBind() {
   document.getElementById('taExport2').addEventListener('click', exp);
   document.getElementById('taRowDim').addEventListener('change', () => taOnDimChange('row'));
   document.getElementById('taColDim').addEventListener('change', () => taOnDimChange('col'));
-  document.getElementById('taVendorTask').addEventListener('change', taRenderVendorCmp);
   document.getElementById('taSaved').addEventListener('change', e => {
     const v = taSavedList()[e.target.value]; if (v) { taApplyView(v); showToast(`已打开常用分析「${v.name}」`); }
     e.target.value = '';
@@ -456,7 +387,7 @@ function taFromUrl() {
   if (q.get('task')) {
     const ids = q.get('task').split(',').filter(id => v2Task(id));
     if (ids.length) { taSetScope('tasks'); TA.tasks = ids.slice(0, TA_MAX_TASKS); }
-  } else if (q.get('activity') && taActTaskIds(q.get('activity')).length) {
+  } else if (TA_ACTIVITY_SCOPE && q.get('activity') && taActTaskIds(q.get('activity')).length) {
     taSetScope('activity'); taSetActivity(q.get('activity'));
   } else if (q.get('channel') || q.get('range')) {
     taSetScope('cond');

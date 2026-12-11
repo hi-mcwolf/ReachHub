@@ -167,13 +167,13 @@ function renderKpis() {
     </div>`).join('');
 }
 
-/* ---------------- 通道级联多选（通道 → 供应商 → 账号 → 发送方标识） ---------------- */
+/* ---------------- 通道级联多选（通道 → 供应商 → 供应商账号；无内部账号 / 发送方标识级，Marvin 2026-12-10） ---------------- */
 function trChannelTree() {
   const node = (label, type, key, children = []) => ({ label, type, key, children });
   const accNodes = (accs, prefix) => {
     const vendors = [...new Set(accs.map(a => a.vendor))];
     return vendors.map(v => node(v, '供应商', `${prefix}›${v}`, accs.filter(a => a.vendor === v).map(a =>
-      node(a.id, '账号', `${prefix}›${v}›${a.id}`, a.senders.map(s => node(s, '发送方标识', `${prefix}›${v}›${a.id}›${s}`))))));
+      node(a.id, '供应商账号', `${prefix}›${v}›${a.id}`))));
   };
   return V2_CHANNELS.map(ch => {
     const accs = V2_ACCOUNTS.filter(a => a.channel === ch);
@@ -736,7 +736,7 @@ function bindFunnel(t) {
     bindToggles();
     refreshIcons();
   }));
-  document.getElementById('trExportDetail')?.addEventListener('click', () => showToast('已导出（原型）：本任务发送记录，含消息状态、失败分类、原始码、首发 / 重试、最终供应商'));
+  document.getElementById('trExportDetail')?.addEventListener('click', () => showToast('已导出（原型）：本任务发送记录，含消息状态、失败分类、原始码、最终供应商'));
 }
 
 

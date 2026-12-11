@@ -287,7 +287,7 @@ function stPaintDetail(a) {
   } else if (stDetailTab === 'senders') {
     const type = ST_SENDER_TYPE[a.channel];
     html += `<div class="st-detail-block">
-      <div class="v2-flex-between" style="margin-bottom:8px"><span class="v2-hint">关联产品线 ≥ 2 个自动标记「共用」；共用标识的消息归属以任务 site id 为准；非共用标识与任务 site id 不一致时消息打「归属不一致」标记并计入日报</span>
+      <div class="v2-flex-between" style="margin-bottom:8px"><span class="v2-hint">关联产品线 ≥ 2 个自动标记「共用」；消息归属一律以任务 site id 为准</span>
       <button class="btn btn-primary btn-sm" id="stAddSender"><i data-lucide="plus"></i>添加发送方标识</button></div>
       <table class="table stats-table"><thead><tr><th>标识</th><th>类型</th><th>关联产品线</th><th>共用</th><th>状态</th><th>操作</th></tr></thead>
       <tbody>${a.senders.map((s, i) => `<tr><td class="st-mono">${esc(s.value)}</td><td>${type}</td><td>${esc(stPlNames(s.pls))}</td>
@@ -357,25 +357,25 @@ const ST_STAGES = ['发送前拦截', '推送至供应商失败', '供应商推�
 const ST_CAT_SHORT = { invalid: '清洗名单', reject: '加入退订 / 屏蔽名单', content: '修改内容', carrier: '修改内容、检查发件信誉', vendor: '联系供应商 / 等待恢复', rate: '降低 TPS 或改时间', expired: '检查队列与供应商回执', unknown: '待归类' };
 function stCat(key) { return V2_FAIL_CATS.find(c => c.key === key) || { label: key, action: '' }; }
 const ST_CODES = [
-  { vendor: 'Globe', channel: 'SMS', code: '0x0B', msg: 'Invalid destination address', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', retry: false, n30: 1357, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-11 10:00' },
-  { vendor: 'OneSignal', channel: '邮件', code: '550 5.1.1', msg: 'User unknown', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', retry: false, n30: 86, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-10 15:20' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-1102', msg: 'Invalid MSISDN', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', retry: false, n30: 980, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-09 11:00' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-1104', msg: 'Number not in service', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', retry: false, n30: 132, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-09 11:00' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-3301', msg: 'Blocked by carrier filter', stage: '供应商推送失败', cat: 'carrier', action: '修改内容、检查发件信誉', retry: false, n30: 268, source: '人工', status: '已确认', updater: 'ken@', updated: '2026-11-08 16:40' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-2201', msg: 'Subscriber opted out', stage: '供应商推送失败', cat: 'reject', action: '加入退订 / 屏蔽名单', retry: false, n30: 96, source: '人工', status: '已确认', updater: 'ken@', updated: '2026-11-08 16:35' },
-  { vendor: 'Smart', channel: 'SMS', code: 'S-451', msg: 'Message content rejected: keyword policy', stage: '推送至供应商失败', cat: 'content', action: '修改内容', retry: false, n30: 173, source: 'AI 建议', status: '已确认', updater: ST_ME, updated: '2026-11-07 10:12' },
-  { vendor: 'Smart', channel: 'SMS', code: 'S-500', msg: 'Internal server error', stage: '推送至供应商失败', cat: 'vendor', action: '等待恢复，路由重试', retry: true, n30: 64, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
-  { vendor: 'DLink', channel: 'SMS', code: 'D-429', msg: 'Throttled', stage: '推送至供应商失败', cat: 'rate', action: '降低 TPS 或改时间', retry: true, n30: 31, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
-  { vendor: 'Globe', channel: 'SMS', code: 'EXPIRED', msg: 'Message validity period expired', stage: '过期 / 供应商未确认', cat: 'expired', action: '检查队列与供应商回执', retry: false, n30: 45, source: '导入', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
-  { vendor: 'OneSignal', channel: '邮件', code: '552 5.2.2', msg: 'Mailbox full', stage: '供应商推送失败', cat: 'expired', action: '稍后重试', retry: true, n30: 22, source: '人工', status: '已确认', updater: 'lily@', updated: '2026-11-05 14:00' },
+  { vendor: 'Globe', channel: 'SMS', code: '0x0B', msg: 'Invalid destination address', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', n30: 1357, source: '初始数据', status: '已确认', updater: ST_ME, updated: '2026-11-11 10:00' },
+  { vendor: 'OneSignal', channel: '邮件', code: '550 5.1.1', msg: 'User unknown', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', n30: 86, source: '初始数据', status: '已确认', updater: ST_ME, updated: '2026-11-10 15:20' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-1102', msg: 'Invalid MSISDN', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', n30: 980, source: '初始数据', status: '已确认', updater: ST_ME, updated: '2026-11-09 11:00' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-1104', msg: 'Number not in service', stage: '供应商推送失败', cat: 'invalid', action: '清洗名单', n30: 132, source: '初始数据', status: '已确认', updater: ST_ME, updated: '2026-11-09 11:00' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-3301', msg: 'Blocked by carrier filter', stage: '供应商推送失败', cat: 'carrier', action: '修改内容、检查发件信誉', n30: 268, source: '人工', status: '已确认', updater: 'ken@', updated: '2026-11-08 16:40' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-2201', msg: 'Subscriber opted out', stage: '供应商推送失败', cat: 'reject', action: '加入退订 / 屏蔽名单', n30: 96, source: '人工', status: '已确认', updater: 'ken@', updated: '2026-11-08 16:35' },
+  { vendor: 'Smart', channel: 'SMS', code: 'S-451', msg: 'Message content rejected: keyword policy', stage: '推送至供应商失败', cat: 'content', action: '修改内容', n30: 173, source: 'AI 建议', status: '已确认', updater: ST_ME, updated: '2026-11-07 10:12' },
+  { vendor: 'Smart', channel: 'SMS', code: 'S-500', msg: 'Internal server error', stage: '推送至供应商失败', cat: 'vendor', action: '等待恢复，路由重试', n30: 64, source: '初始数据', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
+  { vendor: 'DLink', channel: 'SMS', code: 'D-429', msg: 'Throttled', stage: '推送至供应商失败', cat: 'rate', action: '降低 TPS 或改时间', n30: 31, source: '初始数据', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
+  { vendor: 'Globe', channel: 'SMS', code: 'EXPIRED', msg: 'Message validity period expired', stage: '过期 / 供应商未确认', cat: 'expired', action: '检查队列与供应商回执', n30: 45, source: '初始数据', status: '已确认', updater: ST_ME, updated: '2026-11-06 09:00' },
+  { vendor: 'OneSignal', channel: '邮件', code: '552 5.2.2', msg: 'Mailbox full', stage: '供应商推送失败', cat: 'expired', action: '稍后重试', n30: 22, source: '人工', status: '已确认', updater: 'lily@', updated: '2026-11-05 14:00' },
   /* 未分类（含 AI 建议，P1） */
-  { vendor: 'NXLink', channel: 'SMS', code: 'NX-77', msg: 'ERR_77 (unmapped)', stage: '供应商推送失败', cat: 'unknown', action: '待归类', retry: false, n30: 18, first: '2026-11-08 21:14', source: '人工', status: '待确认', ai: null, updater: 'system', updated: '2026-11-08 21:14' },
-  { vendor: 'Smart', channel: 'SMS', code: 'S-612', msg: 'Destination barred by operator', stage: '供应商推送失败', cat: 'unknown', action: '待归类', retry: false, n30: 142, first: '2026-11-10 08:02', source: 'AI 建议', status: '待确认', ai: { cat: 'carrier', why: '描述含 barred by operator，与 G-3301 等运营商拦截类原始码语义一致' }, updater: 'system', updated: '2026-11-10 08:02' },
-  { vendor: 'DLink', channel: 'SMS', code: 'D-1031', msg: 'Message flagged as spam content', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', retry: false, n30: 57, first: '2026-11-09 19:30', source: 'AI 建议', status: '待确认', ai: { cat: 'content', why: '受理阶段因内容判定拒绝，属于内容被拦截' }, updater: 'system', updated: '2026-11-09 19:30' },
-  { vendor: 'OneSignal', channel: '邮件', code: '554 5.7.1', msg: 'Message rejected due to local policy', stage: '供应商推送失败', cat: 'unknown', action: '待归类', retry: false, n30: 39, first: '2026-11-09 10:11', source: 'AI 建议', status: '待确认', ai: { cat: 'carrier', why: '5.7.1 为收件方策略拦截（信誉 / 垃圾判定），归运营商或平台拦截' }, updater: 'system', updated: '2026-11-09 10:11' },
-  { vendor: 'Globe', channel: 'SMS', code: 'G-4290', msg: 'Rate limit exceeded for account', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', retry: false, n30: 26, first: '2026-11-10 16:45', source: 'AI 建议', status: '待确认', ai: { cat: 'rate', why: '含 rate limit exceeded，与 D-429 Throttled 同类' }, updater: 'system', updated: '2026-11-10 16:45' },
-  { vendor: 'Mocean', channel: 'WhatsApp', code: 'MC-1010', msg: 'Insufficient balance', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', retry: false, n30: 12, first: '2026-11-11 09:20', source: 'AI 建议', status: '待确认', ai: { cat: 'vendor', why: '余额不足属供应商账号侧问题，需联系供应商 / 充值' }, updater: 'system', updated: '2026-11-11 09:20' },
-  { vendor: 'Engagement Lab', channel: 'Push', code: 'EL-503', msg: 'Service temporarily unavailable', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', retry: false, n30: 9, first: '2026-11-11 11:02', source: 'AI 建议', status: '待确认', ai: { cat: 'vendor', why: '5xx 网关不可用，等待恢复并路由重试' }, updater: 'system', updated: '2026-11-11 11:02' },
+  { vendor: 'NXLink', channel: 'SMS', code: 'NX-77', msg: 'ERR_77 (unmapped)', stage: '供应商推送失败', cat: 'unknown', action: '待归类', n30: 18, first: '2026-11-08 21:14', source: '人工', status: '待确认', ai: null, updater: 'system', updated: '2026-11-08 21:14' },
+  { vendor: 'Smart', channel: 'SMS', code: 'S-612', msg: 'Destination barred by operator', stage: '供应商推送失败', cat: 'unknown', action: '待归类', n30: 142, first: '2026-11-10 08:02', source: 'AI 建议', status: '待确认', ai: { cat: 'carrier', why: '描述含 barred by operator，与 G-3301 等运营商拦截类原始码语义一致' }, updater: 'system', updated: '2026-11-10 08:02' },
+  { vendor: 'DLink', channel: 'SMS', code: 'D-1031', msg: 'Message flagged as spam content', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', n30: 57, first: '2026-11-09 19:30', source: 'AI 建议', status: '待确认', ai: { cat: 'content', why: '受理阶段因内容判定拒绝，属于内容被拦截' }, updater: 'system', updated: '2026-11-09 19:30' },
+  { vendor: 'OneSignal', channel: '邮件', code: '554 5.7.1', msg: 'Message rejected due to local policy', stage: '供应商推送失败', cat: 'unknown', action: '待归类', n30: 39, first: '2026-11-09 10:11', source: 'AI 建议', status: '待确认', ai: { cat: 'carrier', why: '5.7.1 为收件方策略拦截（信誉 / 垃圾判定），归运营商或平台拦截' }, updater: 'system', updated: '2026-11-09 10:11' },
+  { vendor: 'Globe', channel: 'SMS', code: 'G-4290', msg: 'Rate limit exceeded for account', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', n30: 26, first: '2026-11-10 16:45', source: 'AI 建议', status: '待确认', ai: { cat: 'rate', why: '含 rate limit exceeded，与 D-429 Throttled 同类' }, updater: 'system', updated: '2026-11-10 16:45' },
+  { vendor: 'Mocean', channel: 'WhatsApp', code: 'MC-1010', msg: 'Insufficient balance', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', n30: 12, first: '2026-11-11 09:20', source: 'AI 建议', status: '待确认', ai: { cat: 'vendor', why: '余额不足属供应商账号侧问题，需联系供应商 / 充值' }, updater: 'system', updated: '2026-11-11 09:20' },
+  { vendor: 'Engagement Lab', channel: 'Push', code: 'EL-503', msg: 'Service temporarily unavailable', stage: '推送至供应商失败', cat: 'unknown', action: '待归类', n30: 9, first: '2026-11-11 11:02', source: 'AI 建议', status: '待确认', ai: { cat: 'vendor', why: '5xx 网关不可用，等待恢复并路由重试' }, updater: 'system', updated: '2026-11-11 11:02' },
 ];
 const stCodeState = { sub: 'mapped', f: {}, applied: {}, sel: new Set() };
 const ST_UNCAT_THRESHOLD = 5;
@@ -411,12 +411,11 @@ function stRenderCodes(pane) {
     </div></section>
     <section class="card table-card">
       <div class="table-card-head"><h4 class="card-title">${isUn ? '未分类原始码' : '映射列表'}</h4>
-        ${isUn ? `<div class="batch-bar" id="fcBatchBar" ${s.sel.size ? '' : 'hidden'}><span class="batch-count">已选 <b>${s.sel.size}</b> 项</span><button class="btn btn-outline btn-sm" id="fcBatch">批量归类</button><button class="btn btn-outline btn-sm" id="fcBatchAi">批量采纳 AI 建议 <span class="tag tag-gray-outline">P1</span></button></div>` : ''}
-        <div class="v2-flex" style="margin-left:auto;margin-bottom:12px"><button class="btn btn-outline btn-sm" id="fcImport"><i data-lucide="upload"></i>导入</button><button class="btn btn-outline btn-sm" id="fcExport"><i data-lucide="download"></i>导出</button></div></div>
+        ${isUn ? `<div class="batch-bar" id="fcBatchBar" ${s.sel.size ? '' : 'hidden'}><span class="batch-count">已选 <b>${s.sel.size}</b> 项</span><button class="btn btn-outline btn-sm" id="fcBatch">批量归类</button><button class="btn btn-outline btn-sm" id="fcBatchAi">批量采纳 AI 建议 <span class="tag tag-gray-outline">P1</span></button></div>` : ''}</div>
       <div class="table-scroll"><table class="table stats-table">
-        <thead><tr>${isUn ? '<th class="col-check"><input type="checkbox" id="fcAll" aria-label="全选"></th>' : ''}<th>供应商 / 通道</th><th>原始码</th><th>原始描述</th><th>阶段</th><th>失败分类</th><th>建议动作</th><th>可重试</th><th class="v2-num">近 30 天</th>
+        <thead><tr>${isUn ? '<th class="col-check"><input type="checkbox" id="fcAll" aria-label="全选"></th>' : ''}<th>供应商 / 通道</th><th>原始码</th><th>原始描述</th><th>阶段</th><th>失败分类</th><th>建议动作</th><th class="v2-num">近 30 天</th>
           ${isUn ? '<th>首次出现</th><th>AI 建议分类 <span class="tag tag-gray-outline">P1</span></th>' : '<th>来源 / 状态</th><th>更新人 / 更新时间</th>'}<th>操作</th></tr></thead>
-        <tbody>${rows.map(c => stCodeRow(c, isUn)).join('') || stEmptyRow(isUn ? 13 : 12)}</tbody>
+        <tbody>${rows.map(c => stCodeRow(c, isUn)).join('') || stEmptyRow(isUn ? 12 : 11)}</tbody>
       </table></div>
       ${stFoot(rows.length)}
     </section>`;
@@ -424,8 +423,6 @@ function stRenderCodes(pane) {
   pane.querySelectorAll('[data-ff]').forEach(el => el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', () => { f[el.dataset.ff] = el.value.trim(); }));
   pane.querySelector('#fcQuery').addEventListener('click', () => { s.applied = { ...f }; s.sel.clear(); stRender(); });
   pane.querySelector('#fcReset').addEventListener('click', () => { s.f = {}; s.applied = {}; s.sel.clear(); stRender(); });
-  pane.querySelector('#fcExport').addEventListener('click', () => showToast('已导出（原型）'));
-  pane.querySelector('#fcImport').addEventListener('click', stImportCodes);
   pane.querySelectorAll('[data-cedit]').forEach(b => b.addEventListener('click', () => stEditCodes([ST_CODES[+b.dataset.cedit]])));
   pane.querySelectorAll('[data-cai]').forEach(b => b.addEventListener('click', () => stAcceptAi([ST_CODES[+b.dataset.cai]])));
   pane.querySelectorAll('[data-csel]').forEach(cb => cb.addEventListener('change', () => { cb.checked ? s.sel.add(+cb.dataset.csel) : s.sel.delete(+cb.dataset.csel); stRender(); }));
@@ -453,13 +450,13 @@ function stCodeRow(c, isUn) {
     : `<td class="st-2l">${c.source}<small>${c.status}</small></td><td class="st-2l">${c.updater}<small>${c.updated}</small></td><td class="st-ops"><button class="link-btn" data-cedit="${i}">编辑</button></td>`;
   return `<tr>${isUn ? `<td class="col-check"><input type="checkbox" data-csel="${i}" ${stCodeState.sel.has(i) ? 'checked' : ''}></td>` : ''}
     <td class="st-2l">${esc(c.vendor)}<small>${c.channel}</small></td><td class="st-mono">${esc(c.code)}</td><td><span class="st-trunc" title="${esc(c.msg)}">${esc(c.msg)}</span></td>
-    <td>${c.stage}</td><td>${catCell}${recalc}</td><td><span class="st-trunc" style="max-width:120px" title="${esc(c.action)}">${esc(c.action)}</span></td><td>${c.retry ? '是' : '否'}</td>
+    <td>${c.stage}</td><td>${catCell}${recalc}</td><td><span class="st-trunc" style="max-width:120px" title="${esc(c.action)}">${esc(c.action)}</span></td>
     <td class="v2-num">${fmtN(c.n30)}</td>${tail}</tr>`;
 }
 /* 编辑 / 归类 / 批量归类：保存后提示历史重算 */
 function stEditCodes(list) {
   const one = list.length === 1 ? list[0] : null;
-  const init = one && one.cat !== 'unknown' ? one : { stage: one ? one.stage : '供应商推送失败', cat: '', action: '', retry: false };
+  const init = one && one.cat !== 'unknown' ? one : { stage: one ? one.stage : '供应商推送失败', cat: '', action: '' };
   const cats = V2_FAIL_CATS.filter(c => c.key !== 'unknown').map(c => ({ v: c.key, l: c.label }));
   v2Modal({
     title: one ? (one.cat === 'unknown' ? '归类原始码' : '编辑映射') : `批量归类（${list.length} 条）`, width: 620, okText: '保存',
@@ -469,16 +466,14 @@ function stEditCodes(list) {
         ${stRow('阶段', `<select class="select" name="stage">${stOpts(ST_STAGES, init.stage)}</select>`, { req: true, name: 'stage' })}
         ${stRow('失败分类', `<select class="select" name="cat">${stOpts(cats, init.cat, '请选择失败分类')}</select>`, { req: true, name: 'cat' })}
         ${stRow('建议动作', `<input class="input" name="action" maxlength="100" value="${esc(init.action)}" placeholder="默认取分类默认动作">`, { req: true, name: 'action', hint: '≤ 100 字，默认取分类默认动作' })}
-        ${stRow('可重试', `<div class="radio-group"><label><input type="radio" name="retry" value="1" ${init.retry ? 'checked' : ''}>是</label><label><input type="radio" name="retry" value="0" ${init.retry ? '' : 'checked'}>否</label></div>`, { hint: '供路由与运营参考' })}
       </div>
       <div class="v2-callout warn"><i data-lucide="refresh-cw"></i><div>保存后将对${one ? '该供应商该原始码' : `所选 ${list.length} 个原始码`}的全部历史消息重算失败分类（近 30 天 ${fmtN(list.reduce((x, c) => x + c.n30, 0))} 条），异步执行，完成后通知你；报表按重算后展示。</div></div>`,
     onOk: root => {
       const f = root.querySelector('#stCodeForm');
       const cat = stVal(f, 'cat'), action = stVal(f, 'action');
       if (!stCheck(f, [['cat', cat ? '' : '请选择失败分类'], ['action', action ? '' : '请输入建议动作']])) return false;
-      const retry = f.querySelector('[name=retry]:checked').value === '1';
       const usedAi = root.dataset.usedAi === '1';
-      list.forEach(c => Object.assign(c, { stage: stVal(f, 'stage'), cat, action, retry, status: '已确认', source: usedAi ? 'AI 建议' : '人工', updater: ST_ME, updated: stNow() }));
+      list.forEach(c => Object.assign(c, { stage: stVal(f, 'stage'), cat, action, status: '已确认', source: usedAi ? 'AI 建议' : '人工', updater: ST_ME, updated: stNow() }));
       stStartRecalc(list);
       return true;
     },
@@ -497,7 +492,7 @@ function stAcceptAi(list) {
       ${list.map(c => `<tr><td>${esc(c.vendor)}</td><td class="st-mono">${esc(c.code)}</td><td>${esc(stCat(c.ai.cat).label)}</td><td>${esc(ST_CAT_SHORT[c.ai.cat])}</td></tr>`).join('')}</tbody></table>
       <div class="v2-callout warn"><i data-lucide="refresh-cw"></i><div>采纳后记为「AI 建议 / 已确认」，并异步重算这些原始码的历史消息失败分类（近 30 天 ${fmtN(list.reduce((x, c) => x + c.n30, 0))} 条），完成后通知你。</div></div>`,
     onOk: () => {
-      list.forEach(c => Object.assign(c, { cat: c.ai.cat, action: ST_CAT_SHORT[c.ai.cat], retry: c.ai.cat === 'vendor' || c.ai.cat === 'rate', source: 'AI 建议', status: '已确认', updater: ST_ME, updated: stNow() }));
+      list.forEach(c => Object.assign(c, { cat: c.ai.cat, action: ST_CAT_SHORT[c.ai.cat], source: 'AI 建议', status: '已确认', updater: ST_ME, updated: stNow() }));
       stStartRecalc(list);
     },
   });
@@ -513,15 +508,6 @@ function stStartRecalc(list) {
     if (stCurrentTab() === 'codes') stRender();
   }, 2500);
 }
-function stImportCodes() {
-  v2Modal({
-    title: '导入失败码映射', okText: '导入', width: 560,
-    body: `<div class="v2-hint">CSV 列：供应商、通道、原始码、原始描述、阶段、分类、建议动作、可重试；以 供应商 + 通道 + 原始码 为唯一键，已存在的按导入覆盖。</div>
-      <input type="file" accept=".csv" class="input" style="height:auto;padding:6px"><button class="link-btn" type="button" onclick="showToast('已下载模板（原型）')">下载 CSV 模板</button>`,
-    onOk: () => { showToast('导入完成（原型）：新增 0 条，覆盖 0 条'); },
-  });
-}
-
 /* ================= 6.1.5 测试账号白名单 ================= */
 const ST_TESTER_TYPES = ['手机号', '邮箱', '用户 ID', '设备 token'];
 const ST_TESTERS = [
@@ -718,14 +704,14 @@ const ST_FOOTER_BASE = {
   rg: '18+ only. Play responsibly. Gambling can be addictive — know your limits and seek help at pagcor.ph/responsible-gaming.',
   unsub: 'Unsubscribe', entity: 'DigiPlus Interactive Corp.',
 };
+/* 每产品线一份，法务改文案直接编辑更新，不做版本 / 停用（Marvin 2026-12-10） */
 const ST_FOOTERS = [
-  { site: 'bp-growth', name: 'v3 2026-11', ...ST_FOOTER_BASE, tpl: 18, status: '启用', updater: ST_ME, updated: '2026-11-10 14:00' },
-  { site: 'bp-growth', name: 'v2 2026-08', ...ST_FOOTER_BASE, license: 'Licensed by PAGCOR. License No. PAGCOR-OGL-2023-0088.', tpl: 4, status: '停用', updater: ST_ME, updated: '2026-11-10 14:02' },
-  { site: 'bp-poc', name: 'v2 2026-10', ...ST_FOOTER_BASE, rg: '18+. Bet responsibly. ArenaPlus promotes responsible gaming.', tpl: 9, status: '启用', updater: 'lily@', updated: '2026-10-21 10:00' },
-  { site: 'bp-coc', name: 'v1 2026-07', ...ST_FOOTER_BASE, tpl: 5, status: '启用', updater: 'ann@', updated: '2026-07-15 09:00' },
-  { site: 'bp-vip', name: 'v1 2026-07', ...ST_FOOTER_BASE, tpl: 3, status: '启用', updater: 'lily@', updated: '2026-07-15 09:10' },
-  { site: 'gamezone', name: 'v1 2026-07', ...ST_FOOTER_BASE, entity: 'GameZone Entertainment Inc.', tpl: 6, status: '启用', updater: 'ann@', updated: '2026-07-16 11:00' },
-  { site: 'arenaplus', name: 'v1 2026-08', ...ST_FOOTER_BASE, entity: 'ArenaPlus Gaming Corp.', tpl: 2, status: '启用', updater: 'ann@', updated: '2026-08-02 16:00' },
+  { site: 'bp-growth', ...ST_FOOTER_BASE, updater: ST_ME, updated: '2026-11-10 14:00' },
+  { site: 'bp-poc', ...ST_FOOTER_BASE, rg: '18+. Bet responsibly. ArenaPlus promotes responsible gaming.', updater: 'lily@', updated: '2026-10-21 10:00' },
+  { site: 'bp-coc', ...ST_FOOTER_BASE, updater: 'ann@', updated: '2026-07-15 09:00' },
+  { site: 'bp-vip', ...ST_FOOTER_BASE, updater: 'lily@', updated: '2026-07-15 09:10' },
+  { site: 'gamezone', ...ST_FOOTER_BASE, entity: 'GameZone Entertainment Inc.', updater: 'ann@', updated: '2026-07-16 11:00' },
+  { site: 'arenaplus', ...ST_FOOTER_BASE, entity: 'ArenaPlus Gaming Corp.', updater: 'ann@', updated: '2026-08-02 16:00' },
 ];
 const ST_UNSUBS = [
   { email: 'juan.dc@gmail.com', site: 'bp-growth', time: '2026-11-11 09:12', source: '退订链接', reason: 'Too many emails' },
@@ -745,7 +731,7 @@ function stRenderFooter(pane) {
   const s = stFooterState;
   const isV = s.sub === 'versions';
   pane.innerHTML = `<section class="card v2-tabs-card st-tabs-card"><div class="tabs">
-      <button class="tab ${isV ? 'active' : ''}" data-sub="versions">Footer 版本</button><button class="tab ${!isV ? 'active' : ''}" data-sub="unsub">邮件退订名单</button></div></section>
+      <button class="tab ${isV ? 'active' : ''}" data-sub="versions">Footer</button><button class="tab ${!isV ? 'active' : ''}" data-sub="unsub">邮件退订名单</button></div></section>
     <div id="stFooterSub"></div>`;
   pane.querySelectorAll('[data-sub]').forEach(b => b.addEventListener('click', () => { s.sub = b.dataset.sub; stRender(); }));
   const host = pane.querySelector('#stFooterSub');
@@ -753,62 +739,44 @@ function stRenderFooter(pane) {
 }
 function stRenderFooterVersions(host) {
   const s = stFooterState, f = s.f, a = s.applied;
-  const rows = ST_FOOTERS.filter(x => (!a.site || x.site === a.site) && (!a.status || x.status === a.status))
-    .sort((x, y) => V2_PRODUCT_LINES.findIndex(p => p.siteId === x.site) - V2_PRODUCT_LINES.findIndex(p => p.siteId === y.site) || y.updated.localeCompare(x.updated));
+  const rows = ST_FOOTERS.filter(x => !a.site || x.site === a.site)
+    .sort((x, y) => V2_PRODUCT_LINES.findIndex(p => p.siteId === x.site) - V2_PRODUCT_LINES.findIndex(p => p.siteId === y.site));
   host.innerHTML = `
     <section class="card filter-card"><div class="filter-row">
       ${stFilterItem('产品线', `<select class="select" data-ff="site">${stOpts(ST_SITES_ON(), f.site, '全部')}</select>`)}
-      ${stFilterItem('状态', `<select class="select" data-ff="status">${stOpts(['启用', '停用'], f.status, '全部')}</select>`)}
       <div class="filter-actions"><button class="btn btn-primary" data-q>查询</button><button class="btn btn-outline" data-r>重置</button></div>
     </div></section>
     <section class="card table-card">
-      <div class="table-card-head v2-flex-between"><div><h4 class="card-title" style="margin-bottom:4px">Footer 版本</h4><div class="v2-hint" style="margin-bottom:12px">新建邮件模板 / 任务时系统 Footer 默认插入正文末尾，不可删除，只可在该产品线启用版本间切换；每产品线至少一个启用版本。</div></div>
-        <button class="btn btn-primary btn-sm" id="stNewFooter"><i data-lucide="plus"></i>新建版本</button></div>
+      <div class="table-card-head"><h4 class="card-title" style="margin-bottom:4px">邮件 Footer</h4><div class="v2-hint" style="margin-bottom:12px">每产品线一份；新建邮件模板 / 任务时该产品线 Footer 默认插入正文末尾，不可删除。法务改文案时直接编辑保存，对之后发出的邮件生效。</div></div>
       <div class="table-scroll"><table class="table stats-table">
-        <thead><tr><th>产品线</th><th>版本名</th><th>发件实体名</th><th>牌照信息</th><th>退订链接文案</th><th class="v2-num">引用模板数</th><th>状态</th><th>更新人 / 更新时间</th><th>操作</th></tr></thead>
-        <tbody>${rows.map(x => { const i = ST_FOOTERS.indexOf(x); return `<tr><td>${plName(x.site)}</td><td>${esc(x.name)}</td><td>${esc(x.entity)}</td>
-          <td><span class="st-trunc" title="${esc(x.license)}">${esc(x.license)}</span></td><td>${esc(x.unsub)}</td><td class="v2-num">${x.tpl}</td><td>${stStatusTag(x.status)}</td><td class="st-2l">${x.updater}<small>${x.updated}</small></td>
-          <td class="st-ops"><button class="link-btn" data-fp="${i}">预览</button><button class="link-btn" data-fe="${i}">编辑</button><button class="link-btn ${x.status === '启用' ? 'link-btn-danger' : ''}" data-ft="${i}">${x.status === '启用' ? '停用' : '启用'}</button></td></tr>`; }).join('') || stEmptyRow(9)}</tbody>
+        <thead><tr><th>产品线</th><th>发件实体名</th><th>牌照信息</th><th>退订链接文案</th><th>更新人 / 更新时间</th><th>操作</th></tr></thead>
+        <tbody>${rows.map(x => { const i = ST_FOOTERS.indexOf(x); return `<tr><td>${plName(x.site)}</td><td>${esc(x.entity)}</td>
+          <td><span class="st-trunc" title="${esc(x.license)}">${esc(x.license)}</span></td><td>${esc(x.unsub)}</td><td class="st-2l">${x.updater}<small>${x.updated}</small></td>
+          <td class="st-ops"><button class="link-btn" data-fp="${i}">预览</button><button class="link-btn" data-fe="${i}">编辑</button></td></tr>`; }).join('') || stEmptyRow(6)}</tbody>
       </table></div>${stFoot(rows.length)}
     </section>`;
   stBindSimpleFilter(host, s);
-  host.querySelector('#stNewFooter').addEventListener('click', () => stOpenFooterForm(null));
   host.querySelectorAll('[data-fe]').forEach(b => b.addEventListener('click', () => stOpenFooterForm(ST_FOOTERS[+b.dataset.fe])));
   host.querySelectorAll('[data-fp]').forEach(b => b.addEventListener('click', () => {
     const x = ST_FOOTERS[+b.dataset.fp];
-    v2Modal({ title: `预览 · ${plName(x.site)} · ${esc(x.name)}`, okText: '关闭', hideCancel: true, width: 520, body: stMailPreview(x) });
+    v2Modal({ title: `预览 · ${plName(x.site)} Footer`, okText: '关闭', hideCancel: true, width: 520, body: stMailPreview(x) });
   }));
-  host.querySelectorAll('[data-ft]').forEach(b => b.addEventListener('click', () => stToggleFooter(ST_FOOTERS[+b.dataset.ft])));
 }
 function stMailPreview(v) {
   return `<div class="st-mail"><div class="st-mail-body"><div class="ph" style="width:60%"></div><div class="ph"></div><div class="ph" style="width:85%"></div><div class="ph" style="width:40%"></div>${stFooterHtml(v)}</div></div>
     <div class="v2-hint">退订链接地址由系统按收件人生成唯一链接，点击进入英文退订确认页（可选原因）。</div>`;
 }
-function stToggleFooter(x) {
-  x._label = `${plName(x.site)} · ${x.name}`;
-  if (x.status === '启用') {
-    const others = ST_FOOTERS.filter(y => y !== x && y.site === x.site && y.status === '启用');
-    if (!others.length) {
-      v2Modal({ title: '无法停用', okText: '知道了', hideCancel: true,
-        body: `<div class="v2-callout danger"><i data-lucide="x-circle"></i><div>${plName(x.site)} 仅剩此一个启用版本，每产品线至少一个启用版本。请先新建或启用其他版本后再停用。</div></div>` });
-      return;
-    }
-    stConfirmToggle(x, ' Footer 版本', `<div class="v2-callout warn"><i data-lucide="alert-triangle"></i><div>停用后该版本不可被新模板选用；已使用该版本的 ${x.tpl} 个模板将在内容检测中提醒更换（E3-2）。${plName(x.site)} 仍有启用版本：${others.map(y => esc(y.name)).join('、')}。</div></div>`);
-  } else stConfirmToggle(x, ' Footer 版本', `<div class="v2-hint">启用后 ${plName(x.site)} 的新模板 / 任务可选用此版本。</div>`);
-}
 function stOpenFooterForm(x) {
-  const v = x || { site: '', name: '', address: '', license: '', rg: '', unsub: 'Unsubscribe', entity: '', status: '启用' };
-  document.getElementById('stFooterDrawerTitle').textContent = x ? `编辑 Footer 版本 · ${plName(x.site)} · ${x.name}` : '新建 Footer 版本';
+  const v = x;
+  document.getElementById('stFooterDrawerTitle').textContent = `编辑 Footer · ${plName(x.site)}`;
   const body = document.getElementById('stFooterFormBody');
   body.innerHTML = `<div class="v2-form" id="stFooterForm">
-      ${stRow('产品线', `<select class="select" name="site" ${x ? 'disabled' : ''}>${stOpts(ST_SITES_ON(), v.site, '请选择产品线')}</select>`, { req: true, name: 'site', hint: '每产品线至少一个启用版本' })}
-      ${stRow('版本名', `<input class="input" name="name" maxlength="30" placeholder="请输入" value="${esc(v.name)}">`, { req: true, name: 'name', hint: '≤ 30 字，产品线内唯一，如 v3 2026-11' })}
+      ${stRow('产品线', `<select class="select" name="site" disabled>${stOpts(ST_SITES_ON(), v.site, '请选择产品线')}</select>`, { req: true, name: 'site', hint: '每产品线一份，只读' })}
       ${stRow('注册地址', `<textarea class="textarea" name="address" maxlength="300" placeholder="公司实体注册地址" style="min-height:64px">${esc(v.address)}</textarea>`, { req: true, name: 'address', hint: '≤ 300 字' })}
       ${stRow('牌照信息', `<textarea class="textarea" name="license" maxlength="300" placeholder="牌照机构与编号" style="min-height:64px">${esc(v.license)}</textarea>`, { req: true, name: 'license', hint: '≤ 300 字；文案由法务提供' })}
       ${stRow('18+ / 负责任博彩提示', `<textarea class="textarea" name="rg" maxlength="500" style="min-height:64px">${esc(v.rg)}</textarea>`, { req: true, name: 'rg', hint: '≤ 500 字' })}
       ${stRow('退订链接文案', `<input class="input" name="unsub" maxlength="50" value="${esc(v.unsub)}">`, { req: true, name: 'unsub', hint: '≤ 50 字；链接地址由系统按收件人生成' })}
       ${stRow('发件实体名', `<input class="input" name="entity" maxlength="100" value="${esc(v.entity)}">`, { req: true, name: 'entity', hint: '≤ 100 字' })}
-      ${stRow('状态', `<div class="v2-flex">${stSwitch('status', v.status === '启用')}<span class="v2-hint">启用；停用版本不可被新模板选用</span></div>`, { req: true })}
     </div>
     <div class="st-preview-wrap"><div class="st-preview-cap">预览（按真实渲染）</div><div id="stFooterPreview"></div></div>`;
   const form = body.querySelector('#stFooterForm');
@@ -817,20 +785,13 @@ function stOpenFooterForm(x) {
   form.querySelectorAll('input, textarea').forEach(el => el.addEventListener('input', paint));
   paint();
   document.getElementById('stFooterSave').onclick = () => {
-    const site = x ? x.site : stVal(form, 'site'), name = stVal(form, 'name'), d = read();
-    const status = stVal(form, 'status') ? '启用' : '停用';
-    const dup = ST_FOOTERS.some(y => y !== x && y.site === site && y.name === name);
-    const lastOn = x && x.status === '启用' && status === '停用' && !ST_FOOTERS.some(y => y !== x && y.site === x.site && y.status === '启用');
-    const noneOn = !x && status === '停用' && site && !ST_FOOTERS.some(y => y.site === site && y.status === '启用');
+    const d = read();
     if (!stCheck(form, [
-      ['site', site ? '' : '请选择产品线'], ['name', !name ? '请输入版本名' : dup ? '该产品线下已存在同名版本' : ''],
       ['address', d.address ? '' : '请输入注册地址'], ['license', d.license ? '' : '请输入牌照信息'], ['rg', d.rg ? '' : '请输入 18+ / 负责任博彩提示'],
       ['unsub', d.unsub ? '' : '请输入退订链接文案'], ['entity', d.entity ? '' : '请输入发件实体名'],
     ])) return;
-    if (lastOn || noneOn) { showToast('每产品线至少一个启用版本，不能保存为停用'); return; }
-    const next = { site, name, ...d, status, updater: ST_ME, updated: stNow() };
-    if (x) Object.assign(x, next); else ST_FOOTERS.push({ ...next, tpl: 0 });
-    showToast('Footer 版本已保存'); closeDrawer('stFooterDrawer'); stRender();
+    Object.assign(x, { ...d, updater: ST_ME, updated: stNow() });
+    showToast(`${plName(x.site)} Footer 已更新，对之后发出的邮件生效`); closeDrawer('stFooterDrawer'); stRender();
   };
   openDrawer('stFooterDrawer');
   refreshIcons();
@@ -897,23 +858,21 @@ function stImportUnsub() {
 
 /* ================= 6.9.4 检测词库与规则 ================= */
 const ST_LEVELS = ['高风险', '中风险'];
-const ST_LANGS = ['英文', '菲语', '中文'];
 const ST_SCOPES = ['主题', '首段', '全文'];
 const ST_TERMS = [
-  { term: 'Free Money', regex: false, variant: true, level: '高风险', lang: '英文', scope: ['主题', '首段'], wl: [], status: '启用', updater: ST_ME, updated: '2026-11-11 10:00' },
-  { term: 'Guaranteed win', regex: false, variant: true, level: '高风险', lang: '英文', scope: ['主题', '首段'], wl: [], status: '启用', updater: ST_ME, updated: '2026-11-11 10:00' },
-  { term: '\\d{2,3}% ?bonus', regex: true, variant: false, level: '中风险', lang: '英文', scope: ['主题'], wl: [], status: '启用', updater: ST_ME, updated: '2026-11-10 16:30' },
-  { term: 'Bingo', regex: false, variant: false, level: '中风险', lang: '英文', scope: ['主题', '首段'], wl: ['bp-growth'], status: '启用', updater: ST_ME, updated: '2026-11-10 16:20' },
-  { term: 'Click here', regex: false, variant: true, level: '中风险', lang: '英文', scope: ['全文'], wl: [], status: '启用', updater: 'lily@', updated: '2026-11-09 11:00' },
-  { term: 'Libre', regex: false, variant: true, level: '中风险', lang: '菲语', scope: ['主题', '首段'], wl: [], status: '启用', updater: 'ann@', updated: '2026-11-08 15:40' },
-  { term: 'Panalo agad', regex: false, variant: true, level: '高风险', lang: '菲语', scope: ['主题', '首段'], wl: [], status: '启用', updater: 'ann@', updated: '2026-11-08 15:38' },
-  { term: '稳赚', regex: false, variant: false, level: '高风险', lang: '中文', scope: ['全文'], wl: [], status: '启用', updater: ST_ME, updated: '2026-11-07 10:00' },
-  { term: 'Act now', regex: false, variant: true, level: '中风险', lang: '英文', scope: ['主题'], wl: [], status: '停用', updater: ST_ME, updated: '2026-11-02 09:00' },
+  { term: 'Free Money', regex: false, variant: true, level: '高风险', scope: ['主题', '首段'], status: '启用', updater: ST_ME, updated: '2026-11-11 10:00' },
+  { term: 'Guaranteed win', regex: false, variant: true, level: '高风险', scope: ['主题', '首段'], status: '启用', updater: ST_ME, updated: '2026-11-11 10:00' },
+  { term: '\\d{2,3}% ?bonus', regex: true, variant: false, level: '中风险', scope: ['主题'], status: '启用', updater: ST_ME, updated: '2026-11-10 16:30' },
+  { term: 'Click here', regex: false, variant: true, level: '中风险', scope: ['全文'], status: '启用', updater: 'lily@', updated: '2026-11-09 11:00' },
+  { term: 'Libre', regex: false, variant: true, level: '中风险', scope: ['主题', '首段'], status: '启用', updater: 'ann@', updated: '2026-11-08 15:40' },
+  { term: 'Panalo agad', regex: false, variant: true, level: '高风险', scope: ['主题', '首段'], status: '启用', updater: 'ann@', updated: '2026-11-08 15:38' },
+  { term: '稳赚', regex: false, variant: false, level: '高风险', scope: ['全文'], status: '启用', updater: ST_ME, updated: '2026-11-07 10:00' },
+  { term: 'Act now', regex: false, variant: true, level: '中风险', scope: ['主题'], status: '停用', updater: ST_ME, updated: '2026-11-02 09:00' },
 ];
 const ST_PARAMS = { ratio: 60, imgOnly: 10, first: 300, ai: true, rewrite: true, score: true };
 const ST_RULE_VERSIONS = [
   { ver: 'R20261111-03', time: '2026-11-11 10:00', user: ST_ME, note: '词库：新增 Free Money、Guaranteed win' },
-  { ver: 'R20261110-02', time: '2026-11-10 16:30', user: ST_ME, note: '词库：新增正则 \\d{2,3}% ?bonus；Bingo 白名单 BingoPlus' },
+  { ver: 'R20261110-02', time: '2026-11-10 16:30', user: ST_ME, note: '词库：新增正则 \\d{2,3}% ?bonus' },
   { ver: 'R20261101-01', time: '2026-11-01 09:00', user: 'system', note: '初始词库导入（服务商建议词 + 常见垃圾邮件触发词，高 / 中两级）' },
 ];
 const stRuleState = { f: {}, applied: {} };
@@ -925,16 +884,14 @@ function stBumpVersion(note) {
 }
 function stRenderRules(pane) {
   const s = stRuleState, f = s.f, a = s.applied;
-  const rows = ST_TERMS.filter(t => (!a.kw || t.term.toLowerCase().includes(a.kw.toLowerCase())) && (!a.level || t.level === a.level) && (!a.lang || t.lang === a.lang) && (!a.status || t.status === a.status))
+  const rows = ST_TERMS.filter(t => (!a.kw || t.term.toLowerCase().includes(a.kw.toLowerCase())) && (!a.level || t.level === a.level) && (!a.status || t.status === a.status))
     .sort((x, y) => y.updated.localeCompare(x.updated));
   const p = ST_PARAMS;
   pane.innerHTML = `
-    <div class="v2-callout st-callout-row"><i data-lucide="git-commit-horizontal"></i><div style="flex:1">当前规则版本 <b class="st-mono">${ST_RULE_VERSIONS[0].ver}</b>（${ST_RULE_VERSIONS[0].time} · ${ST_RULE_VERSIONS[0].user}）。每次词库或参数变更生成新版本号，检测结果存档引用版本。
-      效果回看：<a class="link-btn" href="channel-daily.html">通道日报「检测不通过率 × 送达率」</a></div><button class="btn btn-outline btn-sm" id="stVerList">版本记录</button></div>
+    <div class="v2-callout st-callout-row"><i data-lucide="git-commit-horizontal"></i><div style="flex:1">当前规则版本 <b class="st-mono">${ST_RULE_VERSIONS[0].ver}</b>（${ST_RULE_VERSIONS[0].time} · ${ST_RULE_VERSIONS[0].user}）。每次词库或参数变更生成新版本号，任务存档的检测结果引用版本。词库全局一份，不分语言、不分产品线。</div><button class="btn btn-outline btn-sm" id="stVerList">版本记录</button></div>
     <section class="card filter-card"><div class="filter-row">
       ${stFilterItem('词 / 模式', `<input class="input" style="width:160px" data-ff="kw" placeholder="请输入" value="${esc(f.kw || '')}">`)}
       ${stFilterItem('等级', `<select class="select" data-ff="level">${stOpts(ST_LEVELS, f.level, '全部')}</select>`)}
-      ${stFilterItem('语言', `<select class="select" data-ff="lang">${stOpts(ST_LANGS, f.lang, '全部')}</select>`)}
       ${stFilterItem('状态', `<select class="select" data-ff="status">${stOpts(['启用', '停用'], f.status, '全部')}</select>`)}
       <div class="filter-actions"><button class="btn btn-primary" data-q>查询</button><button class="btn btn-outline" data-r>重置</button>
         <button class="btn btn-outline" id="stTermImport"><i data-lucide="upload"></i>导入</button><button class="btn btn-outline" id="stTermExport"><i data-lucide="download"></i>导出</button></div>
@@ -942,12 +899,12 @@ function stRenderRules(pane) {
     <section class="card table-card">
       <div class="table-card-head v2-flex-between"><h4 class="card-title">词库</h4><button class="btn btn-primary btn-sm" id="stNewTerm"><i data-lucide="plus"></i>新建词条</button></div>
       <div class="table-scroll"><table class="table stats-table">
-        <thead><tr><th>词 / 模式</th><th>等级</th><th>语言</th><th>适用范围</th><th>白名单产品线</th><th>状态</th><th>更新人</th><th>更新时间</th><th>操作</th></tr></thead>
+        <thead><tr><th>词 / 模式</th><th>等级</th><th>适用范围</th><th>状态</th><th>更新人</th><th>更新时间</th><th>操作</th></tr></thead>
         <tbody>${rows.map(t => { const i = ST_TERMS.indexOf(t); return `<tr>
           <td><span class="${t.regex ? 'st-mono' : ''}">${esc(t.term)}</span> ${t.regex ? '<span class="tag tag-gray-outline">正则</span>' : ''}${t.variant ? ' <span class="tag tag-info">变体匹配</span>' : ''}</td>
-          <td><span class="tag ${t.level === '高风险' ? 'tag-danger' : 'tag-warning'}">${t.level}</span></td><td>${t.lang}</td><td>${t.scope.join(' + ')}</td>
-          <td>${t.wl.length ? `${esc(stPlNames(t.wl))}<span class="v2-muted">（词 ${esc(t.term)}）</span>` : '<span class="v2-muted">-</span>'}</td><td>${stStatusTag(t.status)}</td><td>${t.updater}</td><td>${t.updated}</td>
-          <td class="st-ops"><button class="link-btn" data-we="${i}">编辑</button><button class="link-btn ${t.status === '启用' ? 'link-btn-danger' : ''}" data-wt="${i}">${t.status === '启用' ? '停用' : '启用'}</button></td></tr>`; }).join('') || stEmptyRow(9)}</tbody>
+          <td><span class="tag ${t.level === '高风险' ? 'tag-danger' : 'tag-warning'}">${t.level}</span></td><td>${t.scope.join(' + ')}</td>
+          <td>${stStatusTag(t.status)}</td><td>${t.updater}</td><td>${t.updated}</td>
+          <td class="st-ops"><button class="link-btn" data-we="${i}">编辑</button><button class="link-btn ${t.status === '启用' ? 'link-btn-danger' : ''}" data-wt="${i}">${t.status === '启用' ? '停用' : '启用'}</button></td></tr>`; }).join('') || stEmptyRow(7)}</tbody>
       </table></div>${stFoot(rows.length)}
     </section>
     <section class="card st-section-gap">
@@ -956,9 +913,9 @@ function stRenderRules(pane) {
         ${stRow('图文比例阈值', `<div class="st-inline"><input class="input" type="number" name="ratio" min="30" max="90" value="${p.ratio}"><span class="st-unit">%</span></div>`, { req: true, name: 'ratio', hint: '30–90%，默认 60%（E2-1）' })}
         ${stRow('纯图阈值', `<div class="st-inline"><input class="input" type="number" name="imgOnly" min="0" max="30" value="${p.imgOnly}"><span class="st-unit">%</span></div>`, { req: true, name: 'imgOnly', hint: '0–30%，默认 10%（E2-2）' })}
         ${stRow('首段范围', `<div class="st-inline"><input class="input" type="number" name="first" min="100" max="1000" value="${p.first}"><span class="st-unit">字符</span></div>`, { req: true, name: 'first', hint: '100–1000，默认 300（E1）' })}
-        ${stRow('AI 语义检测', stSwitch('ai', p.ai), { req: true, hint: '默认开（E1-4）' })}
-        ${stRow('AI 改写建议', stSwitch('rewrite', p.rewrite), { req: true, hint: '默认开' })}
-        ${stRow('服务商评分', stSwitch('score', p.score), { req: true, hint: '默认开；接口未上线时自动显示暂无' })}
+        ${RH_EMAIL_AI ? stRow('AI 语义检测', stSwitch('ai', p.ai), { req: true, hint: '默认开（E1-4）' }) : ''}
+        ${RH_EMAIL_AI ? stRow('AI 改写建议', stSwitch('rewrite', p.rewrite), { req: true, hint: '默认开' }) : ''}
+        ${RH_EMAIL_SCORE ? stRow('服务商评分', stSwitch('score', p.score), { req: true, hint: '默认开；接口未上线时自动显示暂无' }) : ''}
         <span></span><div class="v2-flex"><button class="btn btn-primary" id="stParamSave">保存参数</button><button class="btn btn-outline" id="stParamReset">恢复默认值</button></div>
       </div>
     </section>`;
@@ -967,7 +924,7 @@ function stRenderRules(pane) {
     body: `<table class="table stats-table"><thead><tr><th>版本号</th><th>时间</th><th>操作人</th><th>变更</th></tr></thead><tbody>${ST_RULE_VERSIONS.map(v => `<tr><td class="st-mono">${v.ver}</td><td>${v.time}</td><td>${v.user}</td><td style="white-space:normal">${esc(v.note)}</td></tr>`).join('')}</tbody></table>` }));
   pane.querySelector('#stTermExport').addEventListener('click', () => showToast('已导出（原型）'));
   pane.querySelector('#stTermImport').addEventListener('click', () => v2Modal({ title: '导入词库', okText: '导入', width: 540,
-    body: '<div class="v2-hint">CSV 列：词 / 模式、是否正则、变体匹配、等级（高风险 / 中风险）、语言、适用范围、白名单产品线；导入后生成新规则版本。</div><input type="file" accept=".csv" class="input" style="height:auto;padding:6px">',
+    body: '<div class="v2-hint">CSV 列：词 / 模式、是否正则、变体匹配、等级（高风险 / 中风险）、适用范围；导入后生成新规则版本。</div><input type="file" accept=".csv" class="input" style="height:auto;padding:6px">',
     onOk: () => { const ver = stBumpVersion('词库：CSV 导入'); showToast(`导入完成（原型），已生成规则版本 ${ver}`); stRender(); } }));
   pane.querySelector('#stNewTerm').addEventListener('click', () => stOpenTermForm(null));
   pane.querySelectorAll('[data-we]').forEach(b => b.addEventListener('click', () => stOpenTermForm(ST_TERMS[+b.dataset.we])));
@@ -979,14 +936,14 @@ function stRenderRules(pane) {
   const pf = pane.querySelector('#stParamForm');
   pane.querySelector('#stParamReset').addEventListener('click', () => {
     Object.entries({ ratio: 60, imgOnly: 10, first: 300 }).forEach(([k, v]) => { pf.querySelector(`[name=${k}]`).value = v; });
-    ['ai', 'rewrite', 'score'].forEach(k => { pf.querySelector(`[name=${k}]`).checked = true; });
+    ['ai', 'rewrite', 'score'].forEach(k => { const el = pf.querySelector(`[name=${k}]`); if (el) el.checked = true; });
     showToast('已恢复默认值，保存后生效');
   });
   pane.querySelector('#stParamSave').addEventListener('click', () => {
     const n = k => Number(stVal(pf, k));
     const inR = (k, lo, hi) => stVal(pf, k) !== '' && Number.isInteger(n(k)) && n(k) >= lo && n(k) <= hi;
     if (!stCheck(pf, [['ratio', inR('ratio', 30, 90) ? '' : '图文比例阈值需在 30–90%'], ['imgOnly', inR('imgOnly', 0, 30) ? '' : '纯图阈值需在 0–30%'], ['first', inR('first', 100, 1000) ? '' : '首段范围需在 100–1000 字符']])) return;
-    const next = { ratio: n('ratio'), imgOnly: n('imgOnly'), first: n('first'), ai: stVal(pf, 'ai'), rewrite: stVal(pf, 'rewrite'), score: stVal(pf, 'score') };
+    const next = { ratio: n('ratio'), imgOnly: n('imgOnly'), first: n('first'), ai: RH_EMAIL_AI ? stVal(pf, 'ai') : ST_PARAMS.ai, rewrite: RH_EMAIL_AI ? stVal(pf, 'rewrite') : ST_PARAMS.rewrite, score: RH_EMAIL_SCORE ? stVal(pf, 'score') : ST_PARAMS.score };
     const label = { ratio: '图文比例阈值', imgOnly: '纯图阈值', first: '首段范围', ai: 'AI 语义检测', rewrite: 'AI 改写建议', score: '服务商评分' };
     const fmt = v => (v === true ? '开' : v === false ? '关' : v);
     const diff = Object.keys(next).filter(k => next[k] !== ST_PARAMS[k]).map(k => `${label[k]}：${fmt(ST_PARAMS[k])} → ${fmt(next[k])}`);
@@ -997,7 +954,7 @@ function stRenderRules(pane) {
   });
 }
 function stOpenTermForm(t) {
-  const v = t || { term: '', regex: false, variant: true, level: '中风险', lang: '英文', scope: ['主题', '首段'], wl: [], status: '启用' };
+  const v = t || { term: '', regex: false, variant: true, level: '中风险', scope: ['主题', '首段'], status: '启用' };
   v2Modal({
     title: t ? '编辑词条' : '新建词条', width: 640, okText: '保存',
     body: `<div class="v2-form" id="stTermForm">
@@ -1005,9 +962,7 @@ function stOpenTermForm(t) {
       ${stRow('匹配方式', `<div class="radio-group"><label><input type="radio" name="regex" value="0" ${v.regex ? '' : 'checked'}>词</label><label><input type="radio" name="regex" value="1" ${v.regex ? 'checked' : ''}>正则</label></div>`, {})}
       ${stRow('变体匹配', `<div class="v2-flex">${stSwitch('variant', v.variant)}<span class="v2-hint">匹配大小写、空格、符号替换等变体（如 Fr3e M0ney）</span></div>`, {})}
       ${stRow('等级', `<select class="select" name="level">${stOpts(ST_LEVELS, v.level)}</select>`, { req: true, hint: '决定分级' })}
-      ${stRow('语言', `<select class="select" name="lang">${stOpts(ST_LANGS, v.lang)}</select>`, { req: true })}
       ${stRow('适用范围', stMulti('scope', ST_SCOPES.map(x => ({ v: x, l: x })), v.scope), { req: true, name: 'scope', hint: '默认主题 + 首段' })}
-      ${stRow('白名单产品线', stMulti('wl', ST_SITES_ON(), v.wl), { name: 'wl', hint: '品牌名等例外，如 BingoPlus 对词 Bingo' })}
       ${stRow('状态', `<div class="v2-flex">${stSwitch('status', v.status === '启用')}<span class="v2-hint">启用</span></div>`, { req: true })}
     </div>
     <div class="v2-hint">保存后生成新规则版本。</div>`,
@@ -1018,7 +973,7 @@ function stOpenTermForm(t) {
       if (regex && term) { try { new RegExp(term); } catch (e) { reErr = '正则表达式无效'; } }
       const dup = ST_TERMS.some(x => x !== t && x.term.toLowerCase() === term.toLowerCase());
       if (!stCheck(f, [['term', !term ? '请输入词或模式' : reErr || (dup ? '词库中已存在该词' : '')], ['scope', scope.length ? '' : '请选择适用范围']])) return false;
-      const next = { term, regex, variant: stVal(f, 'variant'), level: stVal(f, 'level'), lang: stVal(f, 'lang'), scope, wl: stMultiVal(f, 'wl'), status: stVal(f, 'status') ? '启用' : '停用', updater: ST_ME, updated: stNow() };
+      const next = { term, regex, variant: stVal(f, 'variant'), level: stVal(f, 'level'), scope, status: stVal(f, 'status') ? '启用' : '停用', updater: ST_ME, updated: stNow() };
       if (t) Object.assign(t, next); else ST_TERMS.push(next);
       const ver = stBumpVersion(`词库：${t ? '编辑' : '新增'} ${term}`);
       showToast(`已保存，规则版本 ${ver}`); stRender();
@@ -1033,7 +988,7 @@ const ST_TABS = [
   { key: 'codes', label: '失败码映射表', desc: '供应商原始码 → 统一失败分类 → 建议动作；新原始码自动进入「未分类」待归类', render: stRenderCodes },
   { key: 'testers', label: '测试账号白名单', desc: '维护测试用手机号 / 邮箱 / 用户 ID / 设备 token', render: stRenderTesters },
   { key: 'approvers', label: '审批人配置', desc: '按申请人 × 产品线配置审批人，任一审批人通过即通过；仅管理员可维护', render: stRenderApprovers },
-  { key: 'footer', label: '邮件 Footer / 退订', desc: '按产品线维护法务标准 Footer 版本与邮件退订名单', render: stRenderFooter },
+  { key: 'footer', label: '邮件 Footer / 退订', desc: '按产品线维护法务标准 Footer（每产品线一份）与邮件退订名单', render: stRenderFooter },
   { key: 'rules', label: '检测词库与规则', desc: '邮件内容检测的词库与规则参数；只提醒与建议，不拦截', render: stRenderRules },
 ];
 /* 供应商档案维护页（附录 C.5 后续）、测试账号白名单 / 审批人配置（已上线）本期不展示 */

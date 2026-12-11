@@ -8,7 +8,7 @@ const REACH_NAV_ITEMS = [
   { key: 'reach-my-approvals', label: '我的审批', icon: 'clipboard-check', href: 'my-approvals.html' },
   { key: 'reach-strategy', label: '触达策略', icon: 'sliders-horizontal', href: 'strategy.html' },
   { key: 'reach-stats', label: '数据统计', icon: 'bar-chart-3', children: [
-    { key: 'stats-usage', label: '月度 / 人员用量', href: 'usage.html' },
+    { key: 'stats-usage', label: '月度用量', href: 'usage.html' },
     { key: 'stats-task', label: '任务分析', href: 'task-analysis.html' },
     { key: 'stats-channel', label: '通道日报', href: 'channel-daily.html' },
   ] },
@@ -20,7 +20,6 @@ const REACH_NAV_ITEMS = [
   /* 队列管理：仅「队列管理」权限可见，运营整个菜单隐藏（PRD 6.11 节点 9） */
   { key: 'reach-queue', label: '队列管理', icon: 'list-ordered', perm: 'queue', children: [
     { key: 'queue-board', label: '通道态势', href: 'queue.html' },
-    { key: 'queue-audit', label: '调度审计日志', href: 'queue.html#audit' },
   ] },
   { key: 'reach-admin', label: '系统管理', icon: 'settings', perm: 'admin', children: [
     { key: 'admin-apps', label: '接入方管理', href: 'apps.html' },

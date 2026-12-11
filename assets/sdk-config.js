@@ -63,8 +63,9 @@
       code.placeholder = '上游调用时传此 code，接入方内唯一';
       if (P.code) { code.value = P.code; draft.taskCode = P.code; rhTaskCodeHint(false); lockField(code, `由 ${esc(P.app)} 传入`); }
       else {
-        /* 自动生成：{接入方前缀}_{yyyyMMdd}_{3 位序号}，可修改 */
-        code.value = rhGenTaskCode({ '星灵': 'XL', 'MMS': 'MMS' }[P.app] || 'OMS');
+        /* 自动生成：{接入方「AppId 前缀」}_{yyyyMMdd}_{3 位序号}，可修改（PRD 6.7.2 / 6.8.3） */
+        const upApp = (typeof V2_APPS !== 'undefined' ? V2_APPS : []).find(a => a.name === P.app || a.name.startsWith(P.app + ' '));
+        code.value = rhGenTaskCode((upApp && upApp.prefix) || { '星灵': 'XL', 'MMS': 'MMS' }[P.app] || 'OMS');
         draft.taskCode = code.value;
         rhTaskCodeHint(true);
       }

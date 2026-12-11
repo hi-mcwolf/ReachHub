@@ -1,4 +1,4 @@
-/* 月度 / 人员用量（PRD 6.2）：月度用量分摊表、人员用量表、报表订阅、额度设置（P1）
+/* 月度用量（PRD 6.2）：月度用量分摊表（行维度含「人员」，原人员用量表并入，Marvin 2026-12-10）、报表订阅、额度设置（P1）
  * 口径见 PRD 4.4.6：归月按提交供应商时间（PH 时区）、剔除测试消息、重试只计最终提交、已拦截不计。
  * 全部为演示数据；产品线 / 账号 / 接入方复用 v2-data.js，缺的账号在本页 US_EXTRA_ACCOUNTS 补充。 */
 
@@ -119,11 +119,10 @@ const US_FACTS = (() => {
 })();
 
 /* ===================== 2. 通用工具 ===================== */
-const US_DIMS = { bl: '业务线', site: '产品线', vendor: '供应商', acct: '账号', sender: '发送方标识', app: '接入方', ch: '通道', cat: '消息类别', src: '任务来源', none: '无' };
-const US_ROW_DIMS = ['bl', 'site', 'vendor', 'acct', 'sender', 'app'];
+const US_DIMS = { bl: '业务线', site: '产品线', vendor: '供应商', acct: '账号', sender: '发送方标识', app: '接入方', person: '人员', ch: '通道', cat: '消息类别', src: '任务来源', none: '无' };
+const US_ROW_DIMS = ['bl', 'site', 'vendor', 'acct', 'sender', 'app', 'person'];
 const US_COL_DIMS = ['ch', 'vendor', 'cat', 'src', 'none'];
 const US_METRICS = { cnt: '条数', bill: '计费条数', share: '分摊占比' };
-const US_P_METRICS = { cnt: '条数', bill: '计费条数' };
 const US_LARK = ['lily@', 'ken@', 'ann@', 'marvin@', 'rico@', 'joy@', 'amy@（财务）', 'finance 群', 'BP 运营群', 'GP 运营群', '触达管理员群'];
 const US_PL_OWNER = { 'bp-growth': 'lily@', 'bp-poc': 'lily@', 'bp-coc': 'ann@', 'bp-vip': 'lily@', gamezone: 'rico@', arenaplus: 'joy@', 'arena-old': 'ann@' };
 
@@ -145,12 +144,12 @@ function usCell(sub, k, denom) {
   if (k === 'bill' && sub.every(f => !usPerMsg(f.ch))) return `${usFmt(usSum(sub, 'cnt'))} <span class="tag tag-gray-outline" title="${US_BILLING[sub[0].ch]}通道不折算计费条数，显示用量条数">${US_BILLING[sub[0].ch]}</span>`;
   return usFmt(usSum(sub, k));
 }
-function usMoM(cur, prev) {
-  if (cur == null || !prev) return '-';
-  const d = (cur - prev) / prev * 100;
-  return (d >= 0 ? '+' : '') + d.toFixed(1) + '%';
+/* 人员（行维度）：手动任务 → 创建人；API 任务 → operator（前缀接入方）；无 operator → 系统（标注接入方） */
+function usPersonKey(f) {
+  if (f.ptype === 'operator') return `${f.app}·${f.person}`;
+  if (f.ptype === '系统') return f.legacy ? '系统（旧模块）' : `系统（${f.app || '-'}）`;
+  return f.person;
 }
-function usPrevMonth(m) { const i = US_MONTHS.indexOf(m); return i > 0 ? US_MONTHS[i - 1] : null; }
 function usAsOfText(m) { return m === US_CUR ? `数据截至 ${US_ASOF}` : `${m} 已月结（T+1 03:00 跑批）`; }
 function usAllVendors() { return [...new Set(US_ALL_ACCOUNTS.map(a => a.vendor))]; }
 function usVendorsOf(chs) { return [...new Set(US_ALL_ACCOUNTS.filter(a => !chs.length || chs.includes(a.channel)).map(a => a.vendor))]; }
@@ -228,6 +227,7 @@ function uSrcMatch(x, src) {
 function uKey(f, d) {
   if (d === 'bl') return usIsSpecial(f.site) ? f.site : f.bl;
   if (d === 'app') return f.app || US_MANUAL;
+  if (d === 'person') return usPersonKey(f);
   return f[d];
 }
 function uMatch(f, path) { return path.every(([d, v]) => uKey(f, d) === v); }
@@ -237,7 +237,7 @@ function uNextDim(path) {
   if (d === 'bl' && v === US_UNKNOWN) return 'vendor';
   if (d === 'bl' && usBlNoPl(v)) return 'vendor'; /* 无下级产品线：不展开产品线 */
   const hasPl = path.some(p => p[0] === 'site' || p[0] === 'bl');
-  return { bl: 'site', site: 'vendor', vendor: 'acct', acct: 'sender', sender: null, app: hasPl ? 'vendor' : 'site' }[d];
+  return { bl: 'site', site: 'vendor', vendor: 'acct', acct: 'sender', sender: null, app: hasPl ? 'vendor' : 'site', person: hasPl ? 'vendor' : 'site' }[d];
 }
 function uLabel(d, v, path) {
   if (v === US_FB) return '兜底归属';
@@ -312,18 +312,13 @@ function uReset() {
   uReadFilters(); uRender();
 }
 
-function uRenderKpis(facts, prev) {
+function uRenderKpis(facts) {
   const cnt = usSum(facts, 'cnt') || 0, bill = usSum(facts, 'bill') || 0;
-  const k = U.metric === 'share' ? 'cnt' : U.metric, cur = usSum(facts, k), pv = prev ? usSum(prev, k) : null;
   const pack = usSum(facts.filter(f => US_BILLING[f.ch] === '月包'), 'cnt') || 0;
-  const fb = usSum(facts.filter(f => f.site === US_FB), 'cnt') || 0, mis = usSum(facts, 'mis') || 0;
-  const fbR = cnt ? fb / cnt * 100 : 0, warn = fbR > 5;
   const card = (title, val, sub, cls = '') => `<div class="kpi-card ${cls}"><div class="kpi-title">${title}</div><div class="kpi-value">${val}</div><div class="us-kpi-sub ${cls}">${sub}</div></div>`;
   document.getElementById('uKpis').innerHTML =
     card('条数', fmtN(cnt), '当月推送至供应商条数') +
-    card('计费条数 ' + tipIcon('仅按条计费通道：SMS、Viber Biz、Viber Bot、Messenger Biz、Messenger Bot、WhatsApp；邮件、Push 月包、站内信不计费，在表中显示用量条数并按条数占比分摊'), fmtN(bill), `按条计费通道 · 月包通道 ${fmtN(pack)} 条`) +
-    card(`环比（${US_METRICS[k]}）`, usMoM(cur, pv), pv ? `上月 ${fmtN(pv)}` : '上月无数据') +
-    card('归属不一致 ' + tipIcon('任务 site id 与非共用 Sender 关联产品线不一致的消息占比；仍按 site id 计'), cnt ? (mis / cnt * 100).toFixed(1) + '%' : '-', `${fmtN(mis)} 条`);
+    card('计费条数 ' + tipIcon('仅按条计费通道：SMS、Viber Biz、Viber Bot、Messenger Biz、Messenger Bot、WhatsApp；邮件、Push 月包、站内信不计费，在表中显示用量条数并按条数占比分摊'), fmtN(bill), `按条计费通道 · 月包通道 ${fmtN(pack)} 条`);
 }
 
 /* 行维度 = 产品线时，第 1 列显示业务线（同业务线只在首行显示，Marvin 2026-11-13） */
@@ -332,7 +327,7 @@ const US_BL_ORDER = ['BP', 'AP', 'GP'];
 /* 无下级产品线的业务线（ArenaPlus、GameZone：业务线即产品线） */
 function usBlNoPl(code) { const b = V2_BUSINESS_LINES.find(x => x.code === code); return !!b && V2_PRODUCT_LINES.some(p => p.bl === code && p.name === b.name); }
 function usBlName(code) { const b = V2_BUSINESS_LINES.find(x => x.code === code); return b ? b.name : (code && code !== '-' ? code : '-'); }
-function uRowHtml(rowFacts, prevFacts, path, level, cols, hasNext, isLast, blCell) {
+function uRowHtml(rowFacts, path, level, cols, hasNext, isLast, blCell) {
   const [d, v] = path[path.length - 1];
   const key = JSON.stringify(path), open = U.expanded.has(key);
   const k = U.metric, ref = US_CELLREFS.push({ path }) - 1;
@@ -344,14 +339,13 @@ function uRowHtml(rowFacts, prevFacts, path, level, cols, hasNext, isLast, blCel
     const sub = rowFacts.filter(f => uKey(f, U.colDim) === c);
     return `<td class="v2-num us-cell" data-ref="${ref}" data-col="${esc(c)}">${usCell(sub, k, den(c))}</td>`;
   }).join('');
-  const total = k === 'share' ? null : usSum(rowFacts, k);
   const special = usIsSpecial(v) || path.some(p => p[1] === US_FB);
   const blTd = usShowBl() ? `<td class="us-bl">${blCell || ''}</td>` : '';
   return `<tr class="us-lv${level}${special ? ' us-special' : ''}${blCell ? ' us-bl-first' : ''}">${blTd}<td><span class="us-rl" style="padding-left:${level * 20}px">${branch}${tog}${uLabel(d, v, path)}</span></td>${cells}
-    <td class="v2-num us-cell us-total" data-ref="${ref}" data-col="">${k === 'share' ? usCell(rowFacts, k, den(null)) : usCell(rowFacts, k)}</td><td class="v2-num">${level || k === 'share' ? '' : usMoM(total, prevFacts ? usSum(prevFacts, k) : null)}</td></tr>`;
+    <td class="v2-num us-cell us-total" data-ref="${ref}" data-col="">${k === 'share' ? usCell(rowFacts, k, den(null)) : usCell(rowFacts, k)}</td></tr>`;
 }
 
-function uRows(facts, prev, path, dim, level, cols) {
+function uRows(facts, path, dim, level, cols) {
   const groups = new Map();
   facts.forEach(f => { const v = uKey(f, dim); if (!groups.has(v)) groups.set(v, []); groups.get(v).push(f); });
   if (level === 0 && (dim === 'site' || dim === 'bl')) {
@@ -367,26 +361,25 @@ function uRows(facts, prev, path, dim, level, cols) {
     const p = path.concat([[dim, v]]), rf = groups.get(v);
     const next = uNextDim(p), key = JSON.stringify(p);
     if (U.expandAll && next && rf.length) U.expanded.add(key);
-    const pf = prev ? prev.filter(f => uMatch(f, p)) : null;
-    let html = uRowHtml(rf, pf && pf.length ? pf : null, p, level, cols, !!next && rf.length > 0, i === keys.length - 1, blCell);
-    if (next && U.expanded.has(key)) html += uRows(rf, null, p, next, level + 1, cols);
+    let html = uRowHtml(rf, p, level, cols, !!next && rf.length > 0, i === keys.length - 1, blCell);
+    if (next && U.expanded.has(key)) html += uRows(rf, p, next, level + 1, cols);
     return html;
   }).join('');
 }
 
 function uRender() {
-  const facts = uFacts(U.month), pm = usPrevMonth(U.month), prev = pm ? uFacts(pm) : null;
+  const facts = uFacts(U.month);
   US_CELLREFS = [];
   U._facts = facts;
-  uRenderKpis(facts, prev);
+  uRenderKpis(facts);
   const cols = uCols(facts), k = U.metric;
   const corner = U.colDim === 'none' ? US_DIMS[U.rowDim] : `${US_DIMS[U.rowDim]} ＼ ${US_DIMS[U.colDim]}`;
-  const head = `<thead><tr>${usShowBl() ? '<th>业务线</th>' : ''}<th>${corner}</th>${cols.map(c => `<th class="v2-num">${esc(c)}</th>`).join('')}<th class="v2-num us-total">合计</th><th class="v2-num">环比</th></tr></thead>`;
-  const body = uRows(facts, prev, [], U.rowDim, 0, cols);
+  const head = `<thead><tr>${usShowBl() ? '<th>业务线</th>' : ''}<th>${corner}</th>${cols.map(c => `<th class="v2-num">${esc(c)}</th>`).join('')}<th class="v2-num us-total">合计</th></tr></thead>`;
+  const body = uRows(facts, [], U.rowDim, 0, cols);
   U.expandAll = false;
   const ref = US_CELLREFS.push({ path: [] }) - 1;
   const foot = `<tfoot><tr>${usShowBl() ? '<td></td>' : ''}<td>合计</td>${cols.map(c => `<td class="v2-num us-cell" data-ref="${ref}" data-col="${esc(c)}">${k === 'share' ? '-' : usCell(facts.filter(f => uKey(f, U.colDim) === c), k)}</td>`).join('')}
-    <td class="v2-num us-cell us-total" data-ref="${ref}" data-col="">${k === 'share' ? '-' : usCell(facts, k)}</td><td class="v2-num">${k === 'share' ? '' : usMoM(usSum(facts, k), prev ? usSum(prev, k) : null)}</td></tr></tfoot>`;
+    <td class="v2-num us-cell us-total" data-ref="${ref}" data-col="">${k === 'share' ? '-' : usCell(facts, k)}</td></tr></tfoot>`;
   document.getElementById('uTable').innerHTML = head + `<tbody>${body}</tbody>` + foot;
   document.getElementById('uTableTitle').innerHTML = `月度用量分摊表 · ${U.month} · ${US_METRICS[k]} ${tipIcon('条数 = 当月推送至供应商条数；计费条数 = 按条计费通道（SMS、Viber、Messenger、WhatsApp）按供应商拆分规则折算，邮件 / Push 月包、站内信不计费，显示用量条数并标计费方式；分摊占比 = 条数 ÷ 同业务线同列条数，用于月包按量分摊')}`;
   document.getElementById('uAsOf').textContent = usAsOfText(U.month);
@@ -470,141 +463,11 @@ function uExport() {
   });
 }
 
-/* ===================== 4. 人员用量表（6.2.3） ===================== */
-const P = { month: US_DEF, sites: [], chs: [], person: '', ptype: '', metric: 'bill', sortKey: 'bill', sortDir: -1 };
-let US_PROWS = [];
-
-function pPersonLabel(r) {
-  if (r.ptype === 'operator') return `${esc(r.app)}·${esc(r.person)}`;
-  if (r.ptype === '系统') return r.legacy ? '系统（旧模块）' : `系统（事件）<span class="us-sub">接入方：${esc(r.app || '-')}</span>`;
-  return esc(r.person);
-}
-function pPlainPerson(r) { return pPersonLabel(r).replace(/<[^>]+>/g, ''); }
-function pFacts(month) {
-  return US_FACTS.filter(x => x.m === month && usInScope(x)
-    && (usIsSpecial(x.site) || !P.sites.length || P.sites.includes(x.site))
-    && (!P.chs.length || P.chs.includes(x.ch)));
-}
-function pGroup(facts) {
-  const map = new Map();
-  facts.forEach(f => {
-    const app = f.ptype === '创建人' ? null : f.app;
-    const site = f.site;
-    const key = [site, f.person, f.ptype, app].join('|');
-    if (!map.has(key)) map.set(key, { key, site, person: f.person, ptype: f.ptype, app, legacy: !!f.legacy, facts: [] });
-    map.get(key).facts.push(f);
-  });
-  return [...map.values()];
-}
-function pBuildRows() {
-  const prev = usPrevMonth(P.month);
-  const prevMap = new Map(prev ? pGroup(pFacts(prev)).map(r => [r.key, usSum(r.facts, 'bill')]) : []);
-  const q = P.person.trim().toLowerCase();
-  return pGroup(pFacts(P.month)).map(r => {
-    const byCh = {};
-    V2_CHANNELS.forEach(c => { byCh[c] = usSum(r.facts.filter(f => f.ch === c), P.metric); });
-    const bill = usSum(r.facts, 'bill'), pv = prevMap.get(r.key);
-    return Object.assign(r, { byCh, bill, tasks: r.ptype === '系统' ? null : usSum(r.facts, 'tasks'), mom: pv ? (bill - pv) / pv : null, momTxt: usMoM(bill, pv), pl: usPlLabel(r.site, r.site === US_FB ? r.app : null) });
-  }).filter(r => (!P.ptype || r.ptype === P.ptype) && (!q || pPlainPerson(r).toLowerCase().includes(q)));
-}
-
-function pRender() {
-  const cols = P.chs.length ? V2_CHANNELS.filter(c => P.chs.includes(c)) : V2_CHANNELS;
-  const rows = pBuildRows();
-  const sk = P.sortKey, sd = P.sortDir;
-  const val = r => sk === 'tasks' ? (r.tasks ?? -1) : sk === 'mom' ? (r.mom ?? -1e9) : sk === 'bill' ? r.bill : (r.byCh[sk] ?? -1);
-  rows.sort((a, b) => (val(a) - val(b)) * sd);
-  US_PROWS = rows;
-  const th = (k, l) => `<th class="v2-num us-sort${sk === k ? ' on' : ''}" data-sort="${esc(k)}">${l}${sk === k ? (sd < 0 ? ' ↓' : ' ↑') : ''}</th>`;
-  const head = `<thead><tr><th>产品线</th><th>人员</th><th>人员类型</th>${th('tasks', '任务数')}${cols.map(c => th(c, c)).join('')}${th('bill', '计费条数合计')}${th('mom', '环比')}</tr></thead>`;
-  const body = rows.map((r, i) => `<tr><td>${esc(r.pl)}</td><td><button class="link-btn" data-prow="${i}">${pPersonLabel(r)}</button></td>
-    <td>${r.ptype}</td><td class="v2-num">${r.tasks == null ? '-' : fmtN(r.tasks)}</td>${cols.map(c => `<td class="v2-num">${P.metric === 'bill' && !usPerMsg(c) && r.byCh[c] != null ? `${usFmt(usSum(r.facts.filter(f => f.ch === c), 'cnt'))} <span class="tag tag-gray-outline">${US_BILLING[c]}</span>` : usFmt(r.byCh[c])}</td>`).join('')}
-    <td class="v2-num"><b>${fmtN(r.bill)}</b></td><td class="v2-num">${r.momTxt}</td></tr>`).join('') || `<tr><td colspan="${cols.length + 6}" class="v2-muted">暂无数据</td></tr>`;
-  const all = rows.flatMap(r => r.facts);
-  const foot = `<tfoot><tr><td><b>合计</b></td><td class="v2-muted">${rows.length} 行</td><td></td><td class="v2-num"><b>${fmtN(rows.reduce((a, r) => a + (r.tasks || 0), 0))}</b></td>
-    ${cols.map(c => `<td class="v2-num"><b>${P.metric === 'bill' && !usPerMsg(c) ? `${usFmt(usSum(all.filter(f => f.ch === c), 'cnt'))} <span class="tag tag-gray-outline">${US_BILLING[c]}</span>` : usFmt(usSum(all.filter(f => f.ch === c), P.metric))}</b></td>`).join('')}<td class="v2-num"><b>${fmtN(usSum(all, 'bill') || 0)}</b></td><td></td></tr></tfoot>`;
-  document.getElementById('pTable').innerHTML = head + `<tbody>${body}</tbody>` + foot;
-  document.getElementById('pTableTitle').innerHTML = `人员用量表 · ${P.month} · 通道列为${US_P_METRICS[P.metric]} ${tipIcon('人员归属：手动任务 → 创建人；API 任务 → operator；无 operator → 系统（标注接入方）。任务数 = 当月有提交消息的任务数')}`;
-  document.getElementById('pAsOf').textContent = usAsOfText(P.month);
-  refreshIcons();
-}
-
-function pSiteOptions() {
-  const opts = usScopeSites().map(s => { const p = V2_PRODUCT_LINES.find(x => x.siteId === s); return { v: s, l: p.name + (p.status === '已下线' ? '（已下线）' : ''), g: p.bl }; });
-  return opts.sort((a, b) => a.g.localeCompare(b.g));
-}
-function pRead() {
-  P.month = document.getElementById('pMonth').value;
-  P.sites = US_MSEL.pSite.get(); P.chs = US_MSEL.pCh.get();
-  P.person = document.getElementById('pPerson').value; P.ptype = document.getElementById('pType').value; P.metric = document.getElementById('pMetric').value;
-}
-function pInit() {
-  document.getElementById('pMonth').innerHTML = usMonthOpts(P.month);
-  usMsel('pSite', { grouped: true }).setOptions(pSiteOptions());
-  usMsel('pCh').setOptions(V2_CHANNELS.map(v => ({ v, l: v })));
-  document.getElementById('pType').innerHTML = usOpts([['创建人', '创建人'], ['operator', 'operator'], ['系统', '系统']], '');
-  document.getElementById('pMetric').innerHTML = usOpts(Object.entries(US_P_METRICS), P.metric, '');
-  document.getElementById('pMonth').addEventListener('change', () => { pRead(); pRender(); });
-  document.getElementById('pMetric').addEventListener('change', () => { pRead(); pRender(); });
-  document.getElementById('pQuery').addEventListener('click', () => { pRead(); pRender(); showToast('已查询'); });
-  document.getElementById('pPerson').addEventListener('keydown', e => { if (e.key === 'Enter') { pRead(); pRender(); } });
-  document.getElementById('pReset').addEventListener('click', () => {
-    document.getElementById('pMonth').value = US_DEF; document.getElementById('pPerson').value = ''; document.getElementById('pType').value = ''; document.getElementById('pMetric').value = 'bill';
-    US_MSEL.pSite.set([]); US_MSEL.pCh.set([]); P.sortKey = 'bill'; P.sortDir = -1; pRead(); pRender();
-  });
-  document.getElementById('pExport').addEventListener('click', () => showToast('已导出（原型）'));
-  document.getElementById('pTable').addEventListener('click', e => {
-    const s = e.target.closest('[data-sort]');
-    if (s) { P.sortDir = P.sortKey === s.dataset.sort ? -P.sortDir : -1; P.sortKey = s.dataset.sort; pRender(); return; }
-    const b = e.target.closest('[data-prow]');
-    if (b) pDrill(US_PROWS[+b.dataset.prow]);
-  });
-}
-
-const US_TASK_NAMES = { 营销: ['周末返利', '充值满赠限时活动', '沉默召回', '新游上线预热', 'VIP 专属回归礼', '每日签到挑战', '世界杯竞猜预热', '生日专属礼包'], 通知: ['开赛提醒', '账户变动通知', '维护公告', '提现到账通知'], 'OTP': ['登录验证码'] };
-function pTasksOf(r) {
-  const out = [];
-  r.facts.forEach(f => {
-    const n = f.tasks, seed = [f.m, f.site, f.ch, f.acct, f.cat, f.person].join('|');
-    let left = f.cnt, leftB = f.bill;
-    for (let i = 0; i < n; i++) {
-      const rr = usRand(seed + i), last = i === n - 1;
-      const c = last ? left : Math.round(f.cnt / n * (.7 + .6 * rr)), b = last ? leftB : Math.round(c * f.bill / f.cnt);
-      left -= c; leftB -= b;
-      const names = US_TASK_NAMES[f.cat];
-      const day = String(1 + Math.floor(rr * (f.m === US_CUR ? US_ASOF_DAY : 28))).padStart(2, '0');
-      out.push({ id: `T${f.m.replace('-', '')}${day}${String(Math.floor(usRand(seed + 'id' + i) * 900) + 100)}`, name: names[Math.floor(rr * names.length)], ch: f.ch, cat: f.cat, src: f.src + (f.app ? ' → ' + f.app : ''), cnt: c, bill: b });
-    }
-  });
-  return out.sort((a, b) => b.bill - a.bill);
-}
-function pDrill(r) {
-  const chips = [['月份', P.month], ['人员', pPlainPerson(r)], ['产品线', r.pl]].concat(P.chs.length ? [['通道', P.chs.join('、')]] : []);
-  let table;
-  if (r.ptype === '系统') {
-    const g = new Map();
-    r.facts.forEach(f => { const k = [f.ch, f.app || '旧模块', f.cat].join('|'); if (!g.has(k)) g.set(k, []); g.get(k).push(f); });
-    table = `<div class="v2-callout us-mb12"><i data-lucide="info"></i><span>事件触发等无 operator 的消息归「系统」，不计任务数；按通道 × 接入方 × 消息类别汇总如下。</span></div>
-      <table class="table stats-table"><thead><tr><th>通道</th><th>接入方</th><th>消息类别</th><th class="v2-num">条数</th><th class="v2-num">计费条数</th></tr></thead><tbody>${[...g.entries()].map(([k, fs]) => { const [ch, app, cat] = k.split('|'); return `<tr><td>${ch}</td><td>${esc(app)}</td><td>${cat}</td><td class="v2-num">${fmtN(usSum(fs, 'cnt'))}</td><td class="v2-num">${fmtN(usSum(fs, 'bill'))}</td></tr>`; }).join('')}</tbody></table>`;
-  } else {
-    const tasks = pTasksOf(r);
-    table = `<table class="table stats-table"><thead><tr><th>任务 ID</th><th>任务名称</th><th>通道</th><th>消息类别</th><th>任务来源</th><th class="v2-num">条数</th><th class="v2-num">计费条数</th></tr></thead><tbody>${tasks.map(t => `<tr><td>${t.id}</td><td>${esc(t.name)}</td><td>${t.ch}</td><td>${t.cat}</td><td>${esc(t.src)}</td><td class="v2-num">${fmtN(t.cnt)}</td><td class="v2-num">${fmtN(t.bill)}</td></tr>`).join('')}</tbody></table>`;
-  }
-  document.getElementById('usDrillTitle').textContent = '下钻 · 任务列表';
-  document.getElementById('usDrillBody').innerHTML = `<div class="us-conds">${chips.map(([k, v]) => `<span class="tag tag-info">${esc(k)}：${esc(v)}</span>`).join('')}</div>
-    <div class="v2-stat-strip us-mb12"><div class="s"><b>${r.tasks == null ? '-' : fmtN(r.tasks)}</b><span>任务数</span></div><div class="s"><b>${fmtN(usSum(r.facts, 'cnt'))}</b><span>条数</span></div><div class="s"><b>${fmtN(r.bill)}</b><span>计费条数</span></div><div class="s"><b>${r.momTxt}</b><span>环比</span></div></div>
-    <div class="table-scroll">${table}</div>`;
-  const link = document.getElementById('usDrillLink');
-  link.textContent = '在任务记录中打开';
-  link.href = 'task-records.html?' + new URLSearchParams(chips).toString();
-  refreshIcons(); openDrawer('usDrillDrawer');
-}
-
 /* ===================== 5. 报表订阅（6.2.4） ===================== */
-const US_REPORTS = ['月度用量分摊表', '人员用量表'];
+const US_REPORTS = ['月度用量分摊表'];
 const US_SUBS = [
   { id: 1, name: '财务月报', reports: US_REPORTS.slice(), sites: V2_PRODUCT_LINES.map(p => p.siteId), recips: ['finance 群', 'amy@（财务）'], day: 1, time: '09:00', on: true, last: { at: '2026-11-01 09:00', ok: true } },
-  { id: 2, name: 'BP 产品线月报', reports: ['人员用量表'], sites: V2_PRODUCT_LINES.filter(p => p.bl === 'BP').map(p => p.siteId), recips: ['BP 运营群', 'lily@'], day: 1, time: '10:00', on: true, last: { at: '2026-11-01 10:00', ok: false } },
+  { id: 2, name: 'BP 产品线月报', reports: ['月度用量分摊表'], sites: V2_PRODUCT_LINES.filter(p => p.bl === 'BP').map(p => p.siteId), recips: ['BP 运营群', 'lily@'], day: 1, time: '10:00', on: true, last: { at: '2026-11-01 10:00', ok: false } },
   { id: 3, name: 'GP 预算月报', reports: US_REPORTS.slice(), sites: ['gamezone'], recips: ['rico@'], day: 3, time: '09:30', on: false, last: { at: '2026-10-03 09:30', ok: true } },
 ];
 
@@ -825,9 +688,9 @@ function qInit() {
 }
 
 /* ===================== 7. Tabs 与初始化 ===================== */
-const US_TAB_TITLES = { usage: '月度用量', people: '人员用量', subscribe: '报表订阅', quota: '额度设置' };
+const US_TAB_TITLES = { usage: '月度用量', subscribe: '报表订阅', quota: '额度设置' };
 /* 报表订阅（附录 C.1 后续）、额度设置（已上线）本期不展示 */
-function usAllowedTabs() { return ['usage', 'people']; }
+function usAllowedTabs() { return ['usage']; }
 function usShowTab(key) {
   if (!usAllowedTabs().includes(key)) key = 'usage';
   document.querySelectorAll('#usTabs [data-tab]').forEach(t => t.classList.toggle('active', t.dataset.tab === key));
@@ -847,7 +710,6 @@ document.addEventListener('DOMContentLoaded', () => {
   renderTopbar();
   document.getElementById('usScopeHint').textContent = usGlobal() ? '数据权限：统计查看（全局）' : '数据权限：本人数据权限内产品线（BP）';
   uInitFilters(); uRender();
-  pInit(); pRender();
   sInit(); sRender();
   if (hasPerm('admin')) { qInit(); qRender(); }
   usInitTabs();

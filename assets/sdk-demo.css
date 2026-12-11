@@ -34,7 +34,7 @@
 .sd-static { font-size: 12px; color: var(--text-3); }
 .sd-card-row { display: flex; align-items: center; gap: 18px; font-size: 13px; color: var(--text-2); flex-wrap: wrap; }
 .sd-card-row .lab { color: var(--text-3); margin-right: 4px; }
-.sd-prog-row { display: grid; grid-template-columns: 36px 180px 48px repeat(3, auto); gap: 14px; align-items: center; font-size: 13px; color: var(--text-2); justify-content: start; }
+.sd-prog-row { display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: center; font-size: 13px; color: var(--text-2); justify-content: start; }
 .sd-prog-row b { color: var(--text-1); font-variant-numeric: tabular-nums; }
 .sd-card-foot { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
 .sd-card-foot .eta b { font-size: 14px; }

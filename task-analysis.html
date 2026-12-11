@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>任务分析 · 触达 · Digiplus</title>
-  <link rel="stylesheet" href="assets/styles.css?v=202612101752">
-  <link rel="stylesheet" href="assets/v2.css?v=202612101752">
-  <link rel="stylesheet" href="assets/fail-analysis.css?v=202612101752">
-  <link rel="stylesheet" href="assets/task-analysis.css?v=202612101752">
+  <link rel="stylesheet" href="assets/styles.css?v=202612111430">
+  <link rel="stylesheet" href="assets/v2.css?v=202612111430">
+  <link rel="stylesheet" href="assets/fail-analysis.css?v=202612111430">
+  <link rel="stylesheet" href="assets/task-analysis.css?v=202612111430">
 </head>
 <body>
   <div class="app-layout">
@@ -18,7 +18,7 @@
           <div class="stats-header">
             <div>
               <h1 class="page-title">任务分析</h1>
-              <p class="page-desc">多任务 / 按活动聚合查看漏斗、失败原因与对比</p>
+              <p class="page-desc">多任务聚合查看漏斗与失败原因（按活动聚合 P1）</p>
             </div>
             <div class="stats-header-actions">
               <select class="select" id="taSaved" style="width:180px"></select>
@@ -108,20 +108,8 @@
               <div id="taFailTable"></div>
             </section>
 
-            <!-- 对比 -->
+            <!-- AI 诊断（6.3.4，P1） -->
             <section class="card">
-              <h4 class="v2-section-title" id="taCmpTitle">对比</h4>
-              <div class="ta-cmp">
-                <div id="taCmpMain"></div>
-                <div>
-                  <div class="v2-flex-between" style="margin-bottom:8px">
-                    <b class="ta-sub-title" id="taVendorTitle">供应商对比</b>
-                    <select class="select select-sm" id="taVendorTask"></select>
-                  </div>
-                  <div id="taVendorCmp"></div>
-                </div>
-              </div>
-              <!-- AI 诊断（6.3.4） -->
               <div class="ta-ai" id="taAi"></div>
             </section>
           </div>
@@ -130,9 +118,9 @@
     </div>
   </div>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
-  <script src="assets/common.js?v=202612101752"></script>
-  <script src="assets/v2-data.js?v=202612101752"></script>
-  <script src="assets/fail-analysis.js?v=202612101752"></script>
-  <script src="assets/task-analysis.js?v=202612101752"></script>
+  <script src="assets/common.js?v=202612111430"></script>
+  <script src="assets/v2-data.js?v=202612111430"></script>
+  <script src="assets/fail-analysis.js?v=202612111430"></script>
+  <script src="assets/task-analysis.js?v=202612111430"></script>
 </body>
 </html>

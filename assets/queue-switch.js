@@ -1,6 +1,7 @@
 /* 队列详情 · 切换供应商（PRD 6.5.4，Marvin 2026-11-12）
  * 营销短信按号码运营商分配到对应供应商队列；某队列拥堵时，把选中任务在本队列尚未发出的号码切到同产品线可用的其他供应商账号。
- * 支持单个 / 多选批量；Sender ID 只可选目标账号里配置给该任务产品线的；按原就绪时间入目标队列（不插队）；可切回；写审计；运营无感。
+ * 支持单个 / 多选批量；Sender ID 只可选目标账号里配置给该任务产品线的；按原就绪时间入目标队列（不插队）；
+ * 无「切回」：切回原供应商 = 在目标队列对该任务再执行一次切换（Marvin 2026-12-10）；记系统通用操作日志；运营无感。
  * 依赖 queue.js（QS / qSimulate / qQueueTasks / qAddAudit / qRoute …）与 v2-data.js（V2_ACCOUNTS / V2_SENDER_PL）。 */
 
 const QSW = { sel: new Set() };
@@ -8,7 +9,8 @@ const QSW = { sel: new Set() };
 const QSW_DLR = { 'BP-02': 94.8, 'BP-04': 92.6 };
 const QSW_CARRIER = { Globe: 'Globe', Smart: 'Smart', DLink: '聚合', NXLink: '聚合', Mocean: '聚合' };
 
-function qsCanSwitch(t) { return !t.qsFrom && t.channel === 'SMS' && t.category !== 'OTP' && Math.round(t.remaining) > 0; }
+function qsBase(id) { return id.replace(/(-SW)+$/, ''); }
+function qsCanSwitch(t) { return t.channel === 'SMS' && t.category !== 'OTP' && Math.round(t.remaining) > 0; }
 function qsTargets(a, t) {
   return V2_ACCOUNTS.filter(x => x.id !== a.id && x.channel === 'SMS' && x.mode === 'tasklevel' && x.bl === a.bl && x.status !== '停用'
     && V2_PRODUCT_LINES.some(p => p.siteId === t.site && p.bl === x.bl));
@@ -27,7 +29,6 @@ function qsRowCell(t) {
 function qsRowOps(t) {
   const ops = [];
   if (qsCanSwitch(t)) ops.push(`<a class="link-btn" data-qsw="${t.id}">切换供应商</a>`);
-  if (t.qsFrom) ops.push(`<a class="link-btn" data-qsback="${t.id}">切回</a>`);
   return ops;
 }
 function qsBind(host, a) {
@@ -44,7 +45,6 @@ function qsBind(host, a) {
   if (all) all.addEventListener('change', () => { QSW.sel = new Set(all.checked ? ids : []); host.querySelectorAll('[data-qs]').forEach(cb => { cb.checked = all.checked; }); sync(); });
   host.querySelector('#qsBatch')?.addEventListener('click', () => qsOpen(a, [...QSW.sel]));
   host.querySelectorAll('[data-qsw]').forEach(b => b.addEventListener('click', () => qsOpen(a, [b.dataset.qsw])));
-  host.querySelectorAll('[data-qsback]').forEach(b => b.addEventListener('click', () => qsBack(a, b.dataset.qsback)));
   sync();
 }
 
@@ -80,7 +80,7 @@ function qsOpen(a, ids) {
       const afterTg = r.opts.length && r.n ? qsFinishOf(tg, tgList, r.t.id + '-SW') : null;
       return `<tr class="${r.opts.length ? '' : 'v2-row-warn'}"><td class="q-wrap">${qShortId(r.t.id)} ${esc(r.t.name)}</td><td>${plName(r.t.site)}</td>
         <td class="v2-num">${fmtN(Math.round(r.t.remaining))}</td><td class="v2-num">${r.opts.length ? fmtN(r.n) : '-'}</td>
-        <td>${r.opts.length ? `<select class="select select-sm" data-sender="${r.t.id}">${r.opts.map(s => `<option ${s === st.senders[r.t.id] ? 'selected' : ''}>${s}</option>`).join('')}</select>`
+        <td style="white-space:normal;max-width:230px">${r.opts.length ? `<select class="select select-sm" data-sender="${r.t.id}">${r.opts.map(s => `<option ${s === st.senders[r.t.id] ? 'selected' : ''}>${s}</option>`).join('')}</select>`
           : `<span class="tag tag-warning">不可切换</span><div class="v2-hint">${esc(tg.vendor)} · ${tg.id} 未配置 ${esc(plName(r.t.site))} 的 Sender ID</div>`}</td>
         <td style="white-space:normal;min-width:150px">${fmtF(before)} → ${r.opts.length ? `${afterSrc == null ? '' : `${a.vendor} ${fmtF(afterSrc)}<br>`}${tg.vendor} ${fmtF(afterTg)}` : '不变'}</td></tr>`;
     }).join('');
@@ -116,13 +116,15 @@ function qsOpen(a, ids) {
       ok.forEach(r => {
         const t = r.t;
         t.remaining -= r.n;
-        const sid = t.id + '-SW';
-        const exist = V2_TASKS.find(x => x.id === sid && x.account === tg.id);
-        if (exist) { exist.remaining += r.n; exist.target += r.n; }
-        else V2_TASKS.push(Object.assign({}, t, { id: sid, account: tg.id, remaining: r.n, target: r.n, status: 'queued', qPrio: '普通', qHighAt: null, qReserve: false,
-          qsFrom: a.id, qsSender: st.senders[t.id], name: `${t.name}（切自 ${a.vendor}）` }));
-        if (t.remaining <= 0 && t.status === 'queued') t.remaining = 0;
-        qAddAudit({ action: '切换供应商', queue: a.id, task: t.id, change: `${fmtN(r.n)} 条 ${a.vendor} · ${a.id} → ${tg.vendor} · ${tg.id}；Sender ID ${st.senders[t.id]}`, affected: '', reason });
+        /* 目标队列已有同一任务（原任务或之前切过去的部分）→ 累加到同一行；切回原供应商即回到原任务行 */
+        const exist = V2_TASKS.find(x => x.account === tg.id && qsBase(x.id) === qsBase(t.id));
+        if (exist) {
+          exist.remaining += r.n; if (exist.qsFrom) exist.target += r.n;
+          if (exist.status === 'done') exist.status = 'queued';
+        } else V2_TASKS.push(Object.assign({}, t, { id: qsBase(t.id) + '-SW', account: tg.id, remaining: r.n, target: r.n, status: 'queued', qPrio: '普通', qHighAt: null, qReserve: false,
+          qsFrom: a.id, qsSender: st.senders[t.id] }));
+        if (t.remaining <= 0) { t.remaining = 0; if (t.qsFrom) t.status = 'done'; }
+        qAddAudit({ action: '切换供应商', queue: a.id, task: qsBase(t.id), change: `${fmtN(r.n)} 条 ${a.vendor} · ${a.id} → ${tg.vendor} · ${tg.id}；Sender ID ${st.senders[t.id]}`, affected: '', reason });
       });
       QSW.sel.clear();
       showToast(`已切换 ${ok.length} 个任务到 ${tg.vendor} · ${tg.id}，ETA 已重算`);
@@ -131,25 +133,4 @@ function qsOpen(a, ids) {
     },
   });
   render(mroot);
-}
-
-/* ---------- 切回：目标队列中尚未发出的部分回到源队列 ---------- */
-function qsBack(a, id) {
-  const s = V2_TASKS.find(x => x.id === id);
-  const src = qAcct(s.qsFrom);
-  const orig = V2_TASKS.find(x => x.id === id.replace(/-SW$/, ''));
-  const n = Math.round(s.remaining);
-  v2Modal({
-    title: '切回原供应商',
-    body: `<div>将「${esc(orig ? orig.name : s.name)}」在 ${a.vendor} · ${a.id} 尚未发出的 <b>${fmtN(n)}</b> 条切回 ${src.vendor} · ${src.id}，按原就绪时间排队。</div>${qReasonField(false)}`,
-    okText: '确认切回',
-    onOk: root => {
-      if (orig) orig.remaining += n;
-      s.remaining = 0; s.status = 'done';
-      qAddAudit({ action: '切回', queue: a.id, task: orig ? orig.id : id, change: `${fmtN(n)} 条 ${a.vendor} · ${a.id} → ${src.vendor} · ${src.id}`, affected: '', reason: qReadReason(root) });
-      showToast('已切回，ETA 已重算');
-      qRoute(true);
-      return true;
-    },
-  });
 }

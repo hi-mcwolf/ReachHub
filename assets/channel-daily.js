@@ -1,5 +1,5 @@
 /* 通道 / 供应商日报（PRD 6.4.2）+ 基础告警（6.4.3，P1：告警记录 / 告警规则）
- * 数据为演示：按 账号 × 发送方标识 × 产品线 × 消息类别 生成每日 / 每小时事实，再按筛选与行维度汇总。
+ * 数据为演示：按 账号 × 发送方标识 × 产品线 × 消息类别 生成每日事实，再按筛选与行维度汇总（粒度 日 / 周 / 月）。
  * 口径：供应商受理率 = 推送至供应商条数 ÷（推送至供应商条数 + 推送至供应商失败条数）；推送成功率 = 供应商推送成功条数 ÷ 推送至供应商条数；供应商确认率 =（供应商推送成功条数 + 供应商推送失败条数）÷ 推送至供应商条数。 */
 
 const CD_TODAY = '2026-07-13';
@@ -16,22 +16,22 @@ const CD_SENDER_SITE = {
   BPVERIFY: ['bp-growth', 'bp-poc'], 'news@bingoplus.ph': ['bp-growth', 'bp-poc', 'bp-coc', 'bp-vip'],
   'BP App': ['bp-growth', 'bp-poc', 'bp-coc'], 'BingoPlus Viber': ['bp-growth'], 'BingoPlus 站内信': ['bp-growth'], 'ArenaPlus 站内信': ['bp-poc'],
 };
-/* 共用 Sender：发送方标识对应多个产品线，不计归属不一致 */
+/* 共用 Sender：发送方标识对应多个产品线 */
 const CD_SHARED_SENDERS = ['BPVERIFY', 'BP App'];
 /* 供应商质量画像（演示） */
 const CD_Q = {
-  Globe:  { acc: .994, del: .951, rec: .970, p50: 1.2, p95: 3.8, seg: 1.06, retry: 0, uncls: .003 },
-  Smart:  { acc: .990, del: .948, rec: .969, p50: 1.5, p95: 4.6, seg: 1.05, retry: 0, uncls: .006 },
-  DLink:  { acc: .992, del: .946, rec: .966, p50: 1.4, p95: 4.1, seg: 1.07, retry: 0, uncls: .004 },
-  NXLink: { acc: .982, del: .920, rec: .951, p50: 3.1, p95: 9.7, seg: 1.23, retry: .10, uncls: .024 },
-  OneSignal: { acc: .997, del: .962, rec: .985, p50: .4, p95: 2.1, seg: 1, retry: 0, uncls: .01 },
-  'Engagement Lab': { acc: .999, del: .930, rec: null, p50: null, p95: null, seg: 1, retry: 0, uncls: .008 },
-  Mocean: { acc: .985, del: .880, rec: .930, p50: .8, p95: 2.5, seg: 1, retry: 0, uncls: .03 },
-  PTX: { acc: .987, del: .890, rec: .935, p50: .9, p95: 2.8, seg: 1, retry: 0, uncls: .02 },
-  Viber: { acc: .995, del: .920, rec: .950, p50: .5, p95: 1.8, seg: 1, retry: 0, uncls: .01 },
-  Infobip: { acc: .990, del: .900, rec: .940, p50: .7, p95: 2.2, seg: 1, retry: 0, uncls: .02 },
-  Meta: { acc: .996, del: .930, rec: .955, p50: .4, p95: 1.5, seg: 1, retry: 0, uncls: .01 },
-  自建站内信: { acc: 1, del: .999, rec: null, p50: null, p95: null, seg: 1, retry: 0, uncls: 0 },
+  Globe:  { acc: .994, del: .951, rec: .970, seg: 1.06, uncls: .003 },
+  Smart:  { acc: .990, del: .948, rec: .969, seg: 1.05, uncls: .006 },
+  DLink:  { acc: .992, del: .946, rec: .966, seg: 1.07, uncls: .004 },
+  NXLink: { acc: .982, del: .920, rec: .951, seg: 1.23, uncls: .024 },
+  OneSignal: { acc: .997, del: .962, rec: .985, seg: 1, uncls: .01 },
+  'Engagement Lab': { acc: .999, del: .930, rec: null, seg: 1, uncls: .008 },
+  Mocean: { acc: .985, del: .880, rec: .930, seg: 1, uncls: .03 },
+  PTX: { acc: .987, del: .890, rec: .935, seg: 1, uncls: .02 },
+  Viber: { acc: .995, del: .920, rec: .950, seg: 1, uncls: .01 },
+  Infobip: { acc: .990, del: .900, rec: .940, seg: 1, uncls: .02 },
+  Meta: { acc: .996, del: .930, rec: .955, seg: 1, uncls: .01 },
+  自建站内信: { acc: 1, del: .999, rec: null, seg: 1, uncls: 0 },
 };
 const CD_SUBMIT_W = { 账号鉴权或余额: 1, 模板或签名无效: 1.5, 号段或目标不支持: 2, 内容被供应商拒绝: 2.5, 供应商限流: 2, 供应商网关故障: 1 };
 const CD_UNDELIV_W = {
@@ -70,13 +70,11 @@ function cdUnits() {
         const pw = sites.length === 1 ? 1 : (pi === 0 ? .6 : .4 / (sites.length - 1));
         Object.entries(cats).forEach(([cat, cw]) => {
           const pl = V2_PRODUCT_LINES.find(p => p.siteId === site);
-          units.push({ id: `${acc.id}|${sender}|${site}|${cat}`, channel: acc.channel, vendor: acc.vendor, account: acc.id, sender, site, bl: pl ? pl.bl : acc.bl, cat, base: base * sw * pw * cw, mismatch: 0 });
+          units.push({ id: `${acc.id}|${sender}|${site}|${cat}`, channel: acc.channel, vendor: acc.vendor, account: acc.id, sender, site, bl: pl ? pl.bl : acc.bl, cat, base: base * sw * pw * cw });
         });
       });
     });
   });
-  /* 归属不一致示例：GameZone 任务走了 BPGROWTH（非共用 Sender） */
-  units.push({ id: 'BP-01|BPGROWTH|gamezone|营销', channel: 'SMS', vendor: 'Globe', account: 'BP-01', sender: 'BPGROWTH', site: 'bp-coc', bl: 'BP', cat: '营销', base: 160, mismatch: 1 });
   CD._units = units;
   return units;
 }
@@ -109,10 +107,8 @@ function cdFact(u, day, hour) {
   const cats = { ...faSplit(submitFail, CD_SUBMIT_W) };
   Object.entries(faSplit(undelivered, uw)).forEach(([k, v]) => { cats[k] = (cats[k] || 0) + v; });
   return {
-    u, day, hour, sent, billable: Math.round(sent * q.seg), retry: Math.round(sent * q.retry),
+    u, day, hour, sent, billable: Math.round(sent * q.seg),
     submitFail, delivered, undelivered, noReceipt: noRc ? 0 : noReceipt, cats, fails,
-    p50: q.p50 == null ? null : q.p50 * (1 + n * 20) * (an.del ? 1.6 : 1), p95: q.p95 == null ? null : q.p95 * (1 + n * 25) * (an.del ? 1.9 : 1),
-    mismatch: u.mismatch ? sent : 0, checkFlag: u.channel === '邮件' ? .12 + n * 4 : null,
   };
 }
 
@@ -131,12 +127,6 @@ function cdWeekKey(d) { const x = new Date(d + 'T00:00:00Z'); const dow = (x.get
 /* 返回 [{ key, label, facts:[] }] */
 function cdPeriods(units) {
   const days = cdRangeDays(); const gran = document.getElementById('cdGran').value;
-  if (gran === 'hour') {
-    return days.flatMap(d => Array.from({ length: d === CD_TODAY ? CD_NOW_HOUR + 1 : 24 }, (_, h) => ({
-      key: `${d} ${h}`, label: days.length === 1 ? `${String(h).padStart(2, '0')}:00` : `${d.slice(5)} ${String(h).padStart(2, '0')}`,
-      facts: units.map(u => cdFact(u, d, h)),
-    })));
-  }
   const buckets = {};
   days.forEach(d => {
     const k = gran === 'week' ? cdWeekKey(d) : gran === 'month' ? d.slice(0, 7) : d;
@@ -148,22 +138,17 @@ function cdPeriods(units) {
 
 /* ================= 汇总 ================= */
 function cdAgg(facts) {
-  const a = { sent: 0, billable: 0, retry: 0, submitFail: 0, delivered: 0, undelivered: 0, noReceipt: 0, fails: 0, mismatch: 0, cats: {}, p50w: 0, p95w: 0, pw: 0, chk: 0, chkw: 0 };
+  const a = { sent: 0, billable: 0, submitFail: 0, delivered: 0, undelivered: 0, noReceipt: 0, fails: 0, cats: {} };
   facts.forEach(f => {
-    a.sent += f.sent; a.billable += f.billable; a.retry += f.retry; a.submitFail += f.submitFail; a.delivered += f.delivered;
-    a.undelivered += f.undelivered; a.noReceipt += f.noReceipt; a.mismatch += f.mismatch;
+    a.sent += f.sent; a.billable += f.billable; a.submitFail += f.submitFail; a.delivered += f.delivered;
+    a.undelivered += f.undelivered; a.noReceipt += f.noReceipt;
     Object.entries(f.cats).forEach(([k, v]) => { a.cats[k] = (a.cats[k] || 0) + v; });
-    if (f.p50 != null) { a.p50w += f.p50 * f.sent; a.p95w += f.p95 * f.sent; a.pw += f.sent; }
-    if (f.checkFlag != null) { a.chk += f.checkFlag * f.sent; a.chkw += f.sent; }
   });
   a.failTotal = Object.values(a.cats).reduce((s, v) => s + v, 0);
   a.acc = a.sent + a.submitFail ? a.sent / (a.sent + a.submitFail) * 100 : null;
   a.del = a.sent ? a.delivered / a.sent * 100 : null;
   a.rec = a.sent ? (a.delivered + a.undelivered) / a.sent * 100 : null;
-  a.p50 = a.pw ? a.p50w / a.pw : null; a.p95 = a.pw ? a.p95w / a.pw : null;
   a.uncls = a.failTotal ? (a.cats.未分类 || 0) / a.failTotal * 100 : 0;
-  a.check = a.chkw ? a.chk / a.chkw * 100 : null;
-  a.retryShare = a.sent ? a.retry / a.sent * 100 : null;
   return a;
 }
 function cdP(v, d = 1) { return v == null ? '-' : v.toFixed(d) + '%'; }
@@ -185,11 +170,7 @@ function cdRefreshCascade() {
   dimSel.innerHTML = Object.entries(CD_DIMS).map(([k, l]) => `<option value="${k}">${k === 'sender' ? `${l}（${CD_SENDER_LABEL[ch]}）` : l}</option>`).join('');
   dimSel.value = cur;
 }
-function cdGranGuard() {
-  const days = cdRangeDays().length; const g = document.getElementById('cdGran');
-  g.querySelector('option[value="hour"]').disabled = days > 7;
-  if (days > 7 && g.value === 'hour') { g.value = 'day'; showToast('小时粒度仅时间范围 ≤ 7 天可选，已切换为日'); }
-}
+function cdGranGuard() { /* 粒度只有 日 / 周 / 月（无小时粒度，Marvin 2026-12-10），无需校验 */ }
 function cdDimLabel(dim) { return dim === 'sender' ? CD_SENDER_LABEL[cdChannel()] : CD_DIMS[dim]; }
 function cdValLabel(dim, v) { return dim === 'site' ? plName(v) : v; }
 function cdRangeText() {
@@ -231,8 +212,6 @@ function cdRenderCards(a) {
     ['供应商受理率', cdP(a.acc), a.acc != null && a.acc < CD_ACC_CARD_MIN ? 'danger' : '', `推送至供应商条数 ÷（推送至供应商条数 + 推送至供应商失败条数）；低于 ${CD_ACC_CARD_MIN}% 标红`],
     ['推送成功率', cdP(a.del), a.del != null && a.del < delMin ? 'danger' : '', `供应商推送成功条数 ÷ 推送至供应商条数；低于告警阈值 ${delMin}% 标红`],
     ['供应商确认率', noRc ? '-' : cdP(a.rec), '', noRc ? '站内信 / Push 无运营商回执，供应商确认率显示 -' : '（供应商推送成功条数 + 供应商推送失败条数）÷ 推送至供应商条数'],
-    ['回执 P95', noRc || a.p95 == null ? '-' : `${a.p95.toFixed(1)} 分`, '', '提交 → 回执时延的 P95'],
-    ['重试占比', ch === 'SMS' ? cdP(a.retryShare) : '-', '', '短信经直连供应商推送失败后转聚合供应商的记为重试；非短信为 -'],
   ];
   document.getElementById('cdCards').innerHTML = cards.map(([t, v, cls, tip]) => `<div class="kpi-card${cls ? ' cd-card-bad' : ''}"><div class="kpi-title">${t}${tipIcon(tip)}</div><div class="kpi-value ${cls}">${v}</div></div>`).join('');
 }
@@ -261,35 +240,28 @@ function cdTopFails(a) {
   return Object.entries(a.cats).filter(([, v]) => v).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k, v]) => `${k} ${pct(v, a.failTotal, 0)}`).join(' · ') || '-';
 }
 function cdRenderTable() {
-  const ch = cdChannel(); const dim = document.getElementById('cdDim').value; const noRc = CD_NO_RECEIPT.includes(ch); const isMail = ch === '邮件';
+  const ch = cdChannel(); const dim = document.getElementById('cdDim').value; const noRc = CD_NO_RECEIPT.includes(ch);
   const groups = cdGroup(CD.facts, dim);
   let rows = Object.entries(groups).map(([k, fs]) => ({ k, a: cdAgg(fs) }));
-  const sk = CD.sort.key; const val = r => (sk === 'name' ? r.k : sk === 'p95' ? (r.a.p95 || 0) : sk === 'check' ? (r.a.check || 0) : (r.a[sk] ?? 0));
+  const sk = CD.sort.key; const val = r => (sk === 'name' ? r.k : (r.a[sk] ?? 0));
   rows.sort((x, y) => { const a = val(x); const b = val(y); return (a < b ? -1 : a > b ? 1 : 0) * CD.sort.dir; });
   if (dim === 'cat') rows.sort((x, y) => (y.k === 'OTP') - (x.k === 'OTP'));
   const th = (key, label, tip, num = true) => `<th class="${num ? 'v2-num ' : ''}cd-th" data-sort="${key}">${label}${tip ? tipIcon(tip) : ''}<span class="cd-arrow">${CD.sort.key === key ? (CD.sort.dir < 0 ? '↓' : '↑') : '↕'}</span></th>`;
   const head = `<thead><tr>${th('name', esc(cdDimLabel(dim)), '', false)}${th('sent', '推送至供应商条数', '供应商受理的消息条数（一期名称）')}${th('billable', '计费条数', '4.4.6 计量口径')}
-    <th class="v2-num">首发 / 重试${tipIcon('短信路由重试计入最终供应商的重试列；首发失败的供应商只计推送至供应商失败条数，不计推送至供应商条数；非短信为 -')}</th>
     ${th('acc', '供应商受理率', '推送至供应商条数 ÷（推送至供应商条数 + 推送至供应商失败条数）')}${th('del', '推送成功率', '供应商推送成功条数 ÷ 推送至供应商条数；站内信 / Push 送达 = 写入成功 / 平台受理')}
-    ${th('rec', '供应商确认率', '（供应商推送成功条数 + 供应商推送失败条数）÷ 推送至供应商条数；站内信 / Push 无运营商回执，显示 -')}${th('p95', '回执时延 P50 / P95', '提交 → 回执')}
-    ${th('uncls', '未分类占比', '失败中未映射的占比；> 5% 标黄')}<th>TOP 失败分类</th>
-    ${isMail ? th('check', '检测不通过率（邮件）', '当日发出任务中带强提醒 / 提醒的占比（见 6.9）') : ''}
-    ${th('mismatch', '归属不一致', '任务 site id 与非共用 Sender 不一致的消息数')}<th>操作</th></tr></thead>`;
+    ${th('rec', '供应商确认率', '（供应商推送成功条数 + 供应商推送失败条数）÷ 推送至供应商条数；站内信 / Push 无运营商回执，显示 -')}
+    ${th('uncls', '未分类占比', '失败中未映射的占比；> 5% 标黄')}<th>TOP 失败分类</th><th>操作</th></tr></thead>`;
   const body = rows.map(({ k, a }) => `<tr${dim === 'cat' && k === 'OTP' ? ' class="v2-row-hi"' : ''}>
     <td><b>${esc(cdValLabel(dim, k))}</b>${dim === 'cat' && k === 'OTP' ? ' <span class="tag tag-primary">置顶</span>' : ''}</td>
     <td class="v2-num">${fmtN(a.sent)}</td><td class="v2-num">${cdBillTxt(ch, a.billable, a.sent)}</td>
-    <td class="v2-num">${ch === 'SMS' ? `${cdK(a.sent - a.retry)} / ${cdK(a.retry)}` : '-'}</td>
     <td class="v2-num${a.acc != null && a.acc < CD_ACC_CARD_MIN ? ' text-danger' : ''}">${cdP(a.acc)}</td>
     <td class="v2-num${a.del != null && a.del < cdDelThreshold(ch) ? ' text-danger' : ''}"><b>${cdP(a.del)}</b></td>
     <td class="v2-num">${noRc ? '-' : cdP(a.rec)}</td>
-    <td class="v2-num">${noRc || a.p50 == null ? '-' : `${a.p50.toFixed(1)} / ${a.p95.toFixed(1)} 分`}</td>
     <td class="v2-num">${a.uncls > 5 ? `<span class="cd-warn">${cdP(a.uncls)}</span>` : cdP(a.uncls)}</td>
     <td class="cd-top" title="${esc(cdTopFails(a))}">${esc(cdTopFails(a))}</td>
-    ${isMail ? `<td class="v2-num">${cdP(a.check, 0)}</td>` : ''}
-    <td class="v2-num">${a.mismatch ? `<span class="text-warning">${fmtN(a.mismatch)}</span>` : 0}</td>
     <td><button class="link-btn" data-drill="${esc(k)}">下钻</button></td></tr>`).join('');
   const t = document.getElementById('cdTable');
-  t.innerHTML = head + `<tbody>${body || `<tr><td colspan="13" class="v2-muted" style="text-align:center;padding:32px">无数据</td></tr>`}</tbody>`;
+  t.innerHTML = head + `<tbody>${body || `<tr><td colspan="9" class="v2-muted" style="text-align:center;padding:32px">无数据</td></tr>`}</tbody>`;
   document.getElementById('cdTableHint').textContent = `${rows.length} 行 · 点列头切换升 / 降序${dim === 'cat' ? ' · OTP 行始终置顶' : ''}`;
   t.querySelectorAll('[data-sort]').forEach(h => h.addEventListener('click', e => {
     if (e.target.closest('.tip-icon')) return;
@@ -299,7 +271,8 @@ function cdRenderTable() {
 }
 
 /* ================= 下钻：失败原因分析（6.3.3 组件） ================= */
-const CD_DRILL_DIMS = { cat: '失败分类', stage: '阶段', code: '原始码', vendor: '供应商', account: '账号', sender: '发送方标识', site: '产品线', msgcat: '消息类别' };
+/* 失败原因分析维度只留 失败分类 / 供应商 / 通道 / 任务（Marvin 2026-12-10）；日报下钻无任务维度，原始码在失败分类行展开中看 */
+const CD_DRILL_DIMS = { cat: '失败分类', vendor: '供应商', channel: '通道' };
 function cdDrillAtoms(dim, value) {
   const facts = CD.facts.filter(f => dim == null || f.u[dim] === value);
   const byUnit = {};
@@ -307,7 +280,7 @@ function cdDrillAtoms(dim, value) {
   return Object.values(byUnit).flatMap(({ u, cats }) => faExpand({ vendor: u.vendor, account: u.account, sender: u.sender, channel: u.channel, site: u.site, msgcat: u.cat, task: '-', prefix: '-' }, cats));
 }
 function cdOpenDrill(dim, value, cat) {
-  const defCol = dim === 'vendor' ? 'account' : dim === 'account' ? 'sender' : 'vendor';
+  const defCol = 'vendor';
   CD.drill = { dim, value, cat, rowDim: 'cat', colDim: defCol };
   const scope = dim ? `${cdDimLabel(dim)} = ${cdValLabel(dim, value)}` : `${cdChannel()} 全部`;
   document.getElementById('cdDrillTitle').textContent = `失败原因分析 · ${scope} · ${cdRangeText()}`;
@@ -513,7 +486,7 @@ function cdGotoDaily(a) {
   CD.ms.account.set(a.q.account ? [a.q.account] : []);
   document.getElementById('cdRange').value = a.time.slice(0, 10) === CD_TODAY ? 'today' : '7d';
   document.getElementById('cdDates').hidden = true;
-  document.getElementById('cdGran').value = a.time.slice(0, 10) === CD_TODAY ? 'hour' : 'day';
+  document.getElementById('cdGran').value = 'day';
   document.getElementById('cdDim').value = 'account';
   cdQuery(); showToast(`已按告警对象筛选：${a.target}`);
 }

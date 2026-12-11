@@ -273,11 +273,6 @@ let TEMPLATE_RECORDS = [
 ];
 
 TEMPLATE_RECORDS.forEach(t => { t.site = t.site || tplSiteOf(t.bizLine); });
-/* 邮件模板检测存档示例（6.9.2：结果随模板版本存档） */
-(() => {
-  const t = TEMPLATE_RECORDS.find(x => x.id === 'tpl-008');
-  if (t) t.check = { records: [{ action: '已采纳', desc: 'E1-2 主题改写：Happy Birthday, {{user_name}}', by: 'lily@', time: '2026-07-07 11:18' }] };
-})();
 
 /* ---------------- 状态 ---------------- */
 const PAGE_SIZE = 8;
@@ -536,9 +531,9 @@ function mountTplContentEditor(tpl, editable) {
   }
 }
 
-/* 6.9.2 邮件模板：编辑时实时检测，保存时全量检测；查看时只读 */
+/* 6.9.2 邮件模板：编辑中不实时检测，保存时检测（或点「重新检测」）；结果只提醒，不随模板存档，查看模板不展示 */
 function tplCheckInput(tpl) {
-  return { ...ecInputFromContent(tpl.content, tpl.site), footerVersion: tpl.check?.footerVersion || '' };
+  return ecInputFromContent(tpl.content, tpl.site);
 }
 function mountTplEmailCheck(tpl, editable) {
   tplEmailCheck?.destroy();
@@ -546,24 +541,18 @@ function mountTplEmailCheck(tpl, editable) {
   const section = document.getElementById('sectionCheck');
   const host = document.getElementById('tplEmailCheck');
   const isEmail = normalizeChannel(tpl.channel) === 'email';
-  if (section) section.hidden = !isEmail;
-  if (!host || !isEmail || typeof renderEmailCheck !== 'function') { renderTplCheckBadge(tpl); return; }
+  if (section) section.hidden = !isEmail || !editable;
+  if (!host || !isEmail || !editable || typeof renderEmailCheck !== 'function') { renderTplCheckBadge(tpl); return; }
   tplEmailCheck = renderEmailCheck(host, {
     ...tplCheckInput(tpl),
-    readOnly: !editable,
-    full: !editable,
-    records: tpl.check?.records || [],
-    onApply: (field, value) => {
+    onApply: (field, value) => { /* AI 改写采纳：P1（RH_EMAIL_AI） */
       const v = tplContentEditor.getValue();
       if (field === 'subject') v.subject = value; else v.body = value;
       tplContentEditor.setValue(v);
       tpl.content = tplContentEditor.getValue();
-      tpl.check = tplEmailCheck.getResult();
       renderTplPreview(tpl);
-      renderTplCheckBadge(tpl);
     },
-    onIgnore: res => { tpl.check = res; },
-    onFooterChange: () => { tpl.check = tplEmailCheck.getResult(); },
+    onCheck: () => renderTplCheckBadge(tpl),
   });
   renderTplCheckBadge(tpl);
 }
@@ -571,7 +560,8 @@ function renderTplCheckBadge(tpl) {
   const host = document.getElementById('tplCheckBadge');
   if (!host) return;
   const isEmail = normalizeChannel(tpl.channel) === 'email';
-  host.innerHTML = isEmail && drawerMode !== 'view' && typeof ecAnalyze === 'function' ? ecBadgeHtml(ecAnalyze(tplCheckInput(tpl)).counts) : '';
+  const r = isEmail && drawerMode !== 'view' && tplEmailCheck ? tplEmailCheck.getResult() : null;
+  host.innerHTML = r?.checked ? ecBadgeHtml(r.counts) : '';
 }
 
 function renderDrawerBody(tpl, mode) {
@@ -692,13 +682,11 @@ function saveTemplate() {
   const tplBizErr = contentBizError(tpl.channel, tpl.content, V2_PRODUCT_LINES.find(p => p.siteId === tpl.site)?.bl || '');
   if (tplBizErr) { showToast(tplBizErr); return; }
   if (!tpl.code) tpl.code = nextTplCode(tpl.channel);
-  /* 模板保存触发全量检测（6.9.2）：结果与采纳 / 忽略记录随模板版本存档，不阻断保存 */
+  /* 模板保存触发检测（6.9.2）：只提醒，不阻断保存，结果不随模板存档 */
   let checkMsg = '';
   if (normalizeChannel(tpl.channel) === 'email' && typeof ecAnalyze === 'function') {
-    const prev = tplEmailCheck ? tplEmailCheck.getResult() : (tpl.check || {});
-    const res = ecAnalyze(tplCheckInput(tpl), { full: true });
-    tpl.check = { ...res, records: prev.records || [], ignored: !!prev.ignored, footerVersion: res.footer.ver };
-    checkMsg = `；邮件检测 强提醒 ${res.counts.strong} · 提醒 ${res.counts.mid} · 建议 ${res.counts.tip}，已随模板版本存档`;
+    const res = tplEmailCheck ? tplEmailCheck.runFull() : ecAnalyze(tplCheckInput(tpl), { full: true });
+    checkMsg = `；邮件检测 强提醒 ${res.counts.strong} · 提醒 ${res.counts.mid} · 建议 ${res.counts.tip}（仅提醒）`;
   }
 
   const now = new Date().toISOString().slice(0, 16).replace('T', ' ');

@@ -1,5 +1,5 @@
 /* H5 SDK 演示页（PRD 6.8）：上游系统「星灵」活动页嵌入触达 SDK
- * 组件：配置弹窗（6.8.3）、任务状态卡片（6.8.4）、任务详情抽屉（6.8.5）、任务列表组件（6.8.6 P1）
+ * 组件：配置弹窗（6.8.3）、任务状态卡片（6.8.4，「详情」新窗口打开触达中心任务详情）、任务列表组件（6.8.5 P1）
  * 全部为演示数据；SDK 区域用 .sdk-frame 标示为 iframe 嵌入组件 */
 
 /* ================= 上下文与数据 ================= */
@@ -153,7 +153,6 @@ function sdSiteUsable() {
   const pl = V2_PRODUCT_LINES.find(p => p.siteId === SD_CTX.siteId);
   if (!pl) return `产品线 ${SD_CTX.siteId} 不存在`;
   if (pl.status !== '启用') return `产品线 ${pl.name}（${pl.siteId}）已下线`;
-  if (!SD_ALLOWED_SITES.includes(pl.siteId)) return `产品线 ${pl.name}（${pl.siteId}）不在接入方允许范围`;
   return '';
 }
 
@@ -233,7 +232,7 @@ function sdRenderCfg() {
         ${c.timing === '定时' ? `<input class="input" type="datetime-local" id="cfTime" value="${c.time}">` : ''}
         ${RH_JUMP_RESERVE && hasPerm('reserve') ? `<span class="sd-reserve" title="定时任务到点自动插队（6.5.5）"><label class="v2-switch"><input type="checkbox" id="cfReserve" ${c.reserve ? 'checked' : ''} ${c.timing === '定时' ? '' : 'disabled'}><span></span></label>到点占位</span>` : ''}
       </div>
-      <label></label><div id="cfEta"></div>` : `<label>人群 / 时间</label><div class="v2-hint" style="padding-top:6px">由上游调用时传入（用户 ID 列表或人群包、立即或定时）；如需到点占位，在触达中心「队列管理 → 计划占位」按星灵计划 ID 配置</div>`}
+      <label></label><div id="cfEta"></div>` : `<label>人群 / 时间</label><div class="v2-hint" style="padding-top:6px">由上游调用时传入（用户 ID 列表或人群包、立即或定时）</div>`}
     </div>`;
   sdBindCfg();
   sdRenderEta(true);
@@ -333,6 +332,7 @@ function sdRenderEta(immediate) {
   const run = () => {
     const box = document.getElementById('cfEta');
     if (!box) return;
+    box.innerHTML = ''; return; /* 提交前 ETA 预览已删（D37） */
     const c = sdCfg;
     if (!c.channels.length) { box.innerHTML = ''; return; }
     if (c.timing === '定时' && !c.time) { box.innerHTML = '<div class="v2-hint">选择发送时间后显示预计开始 / 完成</div>'; return; }
@@ -373,8 +373,6 @@ function sdSubmit() {
     if (free.length) errs.push(`模板免审方式下必须使用模板（${free.join('、')} 未使用已审批模板或已修改模板内容）`);
   }
   const crowd = SD_CROWDS.find(x => x.id === c.crowd);
-  const need = c.type === 'system' ? 0 : crowd.n * c.channels.length; // 系统调用按每次调用计配额
-  if (!errs.length && need && SD_APP_BASE.usage + need > SD_APP_BASE.quota) errs.push(`超出接入方日配额：今日已用 ${fmtN(SD_APP_BASE.usage)}，本次约 ${fmtN(need)}，配额 ${fmtN(SD_APP_BASE.quota)}`);
   if (errs.length) {
     c.error = errs.join('；');
     sdRenderCfg();
@@ -399,7 +397,6 @@ function sdSubmit() {
     contents: JSON.parse(JSON.stringify(Object.fromEntries(c.channels.map(ch => [ch, c.per[ch]])))),
   };
   SD_TASKS.unshift(t);
-  SD_APP_BASE.usage += need;
   sdLog('submitted', { taskId: t.id, taskType: sys ? '系统调用' : '手动发送', taskCode: t.taskCode || undefined, approvalStatus: V2_APPROVAL_STATUS[approval].label, estStart: approval === 'pending' ? '审批通过后预计 3 分钟开始' : t.estStart, estFinish: approval === 'pending' ? '-' : t.estFinish });
   sdCloseConfig('submitted');
   showToast(sys ? `已保存系统调用任务：${t.code || t.taskCode} · ${V2_APPROVAL_STATUS[approval].label}` : `已提交：${t.id} · ${V2_APPROVAL_STATUS[approval].label}`);
@@ -412,9 +409,7 @@ function sdEtaLine(t) {
   if (sdIsSys(t) && sdIsActive(t)) return t.approval === 'pending' ? '<b>审批通过后启用</b>，等待上游按任务code 调用' : `任务code <code>${esc(t.taskCode)}</code> · 已调用 <b>${fmtN(t.calls || 0)}</b> 次 · 最近调用 ${t.lastCall || '-'}`;
   if (t.status === 'done') return `完成时间 <b>${t.finishedAt || '-'}</b>`;
   if (t.status === 'stopped' || t.status === 'failed') return `<span class="v2-muted">${esc(t.stopReason || '')}</span>`;
-  if (t.approval === 'pending') return '<b>审批通过后预计 3 分钟开始</b>';
-  if (t.status === 'pending') return `预计开始 <b>${t.estStart}</b> · 预计完成 <b>${t.estFinish}</b> <span class="v2-pm">±${t.range || 1} 分</span>${t.estimated ? '<span class="v2-est">估算</span>' : ''}`;
-  return `预计完成 <b>${t.estFinish}</b> <span class="v2-pm">±${t.range || 1} 分</span>${t.estimated ? '<span class="v2-est">估算</span>' : ''}`;
+  return '<span class="v2-hint">批次漏斗与进度在触达中心任务详情查看</span>'; /* 卡片不显示预计完成（减法清单 G1） */
 }
 
 function sdScopeTasks() {
@@ -428,7 +423,7 @@ function sdRenderStatus() {
   const host = document.getElementById('sdkStatus');
   if (!list.length) { host.innerHTML = '<p class="v2-hint">本活动暂无触达任务，点「配置触达」创建。</p>'; return; }
   host.innerHTML = `<div class="sd-cards">${shown.map(t => {
-    const { f, pct: p, failed } = sdProgress(t);
+    const { f, failed } = sdProgress(t);
     return `<div class="sd-card ${t.approval === 'pending' && sdIsActive(t) ? 'is-wait' : ''}" data-task="${t.id}">
       <div class="sd-card-head"><b>触达任务 · ${esc(t.name)}</b><code>${t.id}</code>
         ${sdIsActive(t) ? '<span class="v2-live">每 30 秒刷新</span>' : '<span class="sd-static">已结束，不再刷新</span>'}</div>
@@ -436,10 +431,10 @@ function sdRenderStatus() {
         <span><span class="lab">类型</span>${sdIsSys(t) ? '系统调用' : '手动发送'}</span>
         <span><span class="lab">状态</span>${sdStatusTag(t)}</span>
         <span><span class="lab">审批人</span>${sdApprover(t)}</span></div>
-      ${sdIsSys(t) ? `<div class="sd-prog-row"><span>累计</span><span>调用 <b>${fmtN(t.calls || 0)}</b> 次</span><span>目标 <b>${fmtN(t.target || 0)}</b></span><span>推送至供应商条数 <b>${fmtN(t.sentSum || 0)}</b></span><span class="v2-hint">每次调用的人群与时间由上游传入</span></div>` : `<div class="sd-prog-row"><span>进度</span><div class="v2-prog"><i style="width:${p}%"></i></div><b>${p}%</b>
+      ${sdIsSys(t) ? `<div class="sd-prog-row"><span>累计</span><span>调用 <b>${fmtN(t.calls || 0)}</b> 次</span><span>目标 <b>${fmtN(t.target || 0)}</b></span><span>推送至供应商条数 <b>${fmtN(t.sentSum || 0)}</b></span><span class="v2-hint">每次调用的人群与时间由上游传入</span></div>` : `<div class="sd-prog-row"><span>累计</span>
         <span>推送至供应商条数 <b>${fmtN(f.submitted)}</b> / ${fmtN(f.sendable)}</span><span>供应商推送成功条数 <b>${fmtN(f.delivered)}</b></span><span>失败 <b>${fmtN(failed)}</b></span></div>`}
       <div class="sd-card-foot"><span class="eta">${sdEtaLine(t)}</span>
-        <span class="v2-flex"><button class="btn btn-outline btn-sm" data-view="${t.id}">查看详情</button>
+        <span class="v2-flex"><button class="btn btn-outline btn-sm" data-view="${t.id}" title="新窗口打开触达中心任务详情">详情 ↗</button>
         ${sdIsActive(t) ? `<button class="btn btn-outline btn-sm" data-stop="${t.id}">终止</button>` : ''}</span></div>
     </div>`;
   }).join('')}
@@ -505,81 +500,16 @@ function sdTick(manual) {
   });
   if (manual && !changed) showToast('已刷新');
   sdRenderStatus(); sdRenderList();
-  const d = document.getElementById('sdkDetailDrawer');
-  if (d.classList.contains('open') && d.dataset.task) sdRenderDetail(d.dataset.task);
 }
 
-/* ================= 任务详情抽屉（6.8.5，只读） ================= */
+/* ================= 详情：新窗口打开触达中心任务详情（6.8.4；SSO 已登录，按用户数据权限） ================= */
 function sdOpenDetail(id) {
-  const d = document.getElementById('sdkDetailDrawer');
-  d.dataset.task = id;
-  sdRenderDetail(id);
-  openDrawer('sdkDetailDrawer');
-  sdLog('openDetail', { taskId: id });
+  const url = `task-records.html?task=${encodeURIComponent(id)}`;
+  window.open(url, '_blank');
+  sdLog('openDetail', { taskId: id, url });
 }
 
-function sdRenderDetail(id) {
-  const t = sdTask(id);
-  const f = sdFunnel(t);
-  const crowd = SD_CROWDS.find(x => x.id === t.crowd) || { name: '-', n: t.target };
-  const item = (k, v) => `<div class="desc-item"><span class="desc-label">${k}</span><span>${v}</span></div>`;
-  const etaRow = sdIsSys(t) ? '' : sdIsActive(t)
-    ? item('预计开始 / 完成', `${t.approval === 'pending' ? '审批通过后预计 3 分钟开始' : `${t.estStart} / ${t.estFinish} <span class="v2-pm">±${t.range || 1} 分</span>${t.estimated ? '<span class="v2-est">估算</span>' : ''}`} ${tipIcon('按当前通道吞吐推算，供参考；通道繁忙或供应商波动时会变化')}`) + item('更新于', sdHMS(t.etaAt || sdNow()))
-    : item(t.status === 'done' ? '完成时间' : '结束说明', esc(t.status === 'done' ? (t.finishedAt || '-') : (t.stopReason || '-')));
-  const row = (lab, v, base, cls = '') => `<div class="v2-fl ${cls}"><span class="lab">${lab}</span><span class="bar"><i style="width:${base ? Math.min(100, v / base * 100).toFixed(1) : 0}%"></i></span><span class="val">${fmtN(v)}</span><span class="rt">${pct(v, base)}</span></div>`;
-  const filt = Object.entries(f.filters).filter(([, v]) => v).map(([k, v]) => `${k} ${fmtN(v)}`).join(' · ');
-  const failTotal = f.submitFail + f.undelivered + f.expired;
-  const contents = Object.entries(t.contents || {}).map(([ch, p]) => `<div class="v2-flex" style="margin-bottom:4px"><span class="tag tag-gray-outline">${ch}</span></div>
-    <div class="sd-preview">${ch === '邮件' && p.subject ? `<b>主题：</b>${esc(p.subject)}\n` : ''}${esc(p.content)}</div>`).join('<div style="height:10px"></div>');
-  document.getElementById('sdDetailBody').innerHTML = `
-    <div class="sd-sec"><h4>基础信息</h4><div class="desc-list sd-desc-grid">
-      ${item('任务 ID', t.id)}${item('任务名称', esc(t.name))}${item('接入方', `${SD_CTX.appName}（${SD_CTX.appId}）· H5 SDK`)}${item('产品线', plName(t.site))}
-      ${item('通道', sdChTags(t))}${item('任务类型', sdIsSys(t) ? `系统调用 · 任务code <code>${esc(t.taskCode)}</code>` : '手动发送')}${item('活动', `${t.activity || '-'} ${t.activity === SD_CTX.activityId ? SD_CTX.activityName : ''}`)}${item('操作人', t.operator)}
-      ${item('任务状态', v2Tag(V2_TASK_STATUS, t.status))}${item('审批状态', v2Tag(V2_APPROVAL_STATUS, t.approval))}${item('审批人', sdApprover(t))}${item('计划时间', t.sched)}${etaRow}
-    </div></div>
-    <div class="sd-sec"><h4>配置信息</h4><div class="desc-list sd-desc-grid">
-      ${sdIsSys(t) ? item('人群 / 发送时机', '由上游每次调用时传入') + item('调用次数', `${fmtN(t.calls || 0)}（最近 ${t.lastCall || '-'}）`) : item('人群', `${crowd.name}（预估 ${fmtN(crowd.n)}）`) + item('发送时机', t.sched === '立即' ? '立即' : `定时 ${t.sched}`)}
-      ${item('创建时间', `${sdFmt(t.createdAt)}`)}
-    </div></div>
-    <div class="sd-sec"><h4>内容预览</h4>${contents || '<span class="v2-muted">-</span>'}</div>
-    ${sdIsSys(t) ? `<div class="sd-sec"><h4>执行信息</h4><p class="v2-hint">系统调用任务按每次调用生成发送批次：累计调用 ${fmtN(t.calls || 0)} 次、目标 ${fmtN(t.target || 0)}、推送至供应商条数 ${fmtN(t.sentSum || 0)}；每批的漏斗、预计完成见触达中心「任务记录 → 详情」。</p></div>` : `<div class="sd-sec"><h4>执行信息</h4><div class="v2-funnel">
-      ${row('总数', f.total, f.total)}
-      ${row('过滤用户数', f.filtered, f.total, 'lv2 bad')}<div class="v2-fl-sub">${filt}</div>
-      ${row('可推送用户数', f.sendable, f.total)}
-      ${row('排队待发', f.queued, f.sendable, 'lv2')}
-      ${f.cancelled ? row('终止未推送条数', f.cancelled, f.sendable, 'lv2 bad') : ''}
-      ${row('推送至供应商条数', f.submitted, f.sendable)}
-      ${row('推送至供应商失败条数', f.submitFail, f.sendable, 'lv2 bad')}
-      ${row('供应商推送成功条数', f.delivered, f.submitted, 'lv2 ok')}
-      ${row('供应商推送失败条数', f.undelivered, f.submitted, 'lv2 bad')}
-      ${row('供应商未确认条数', f.noReceipt, f.submitted, 'lv2')}
-      ${row('待供应商确认条数', f.waiting, f.submitted, 'lv2')}
-    </div>
-    <div class="v2-flex-between" style="margin-top:12px"><span class="v2-hint">可推送用户数 = 总数 − 过滤用户数；推送至供应商条数 + 推送至供应商失败条数 + 排队待发${f.cancelled ? ' + 终止未推送条数' : ''} = 可推送用户数</span>
-      <button class="btn btn-outline btn-sm" id="sdFailBtn" ${failTotal ? '' : 'disabled'}><i data-lucide="list-x"></i>失败原因（${fmtN(failTotal)}）</button></div>
-    <div id="sdFailBox"></div></div>`}`;
-  const fb = document.getElementById('sdFailBtn');
-  if (fb) fb.addEventListener('click', () => sdRenderFail(failTotal));
-  refreshIcons();
-}
-
-function sdRenderFail(total) {
-  const box = document.getElementById('sdFailBox');
-  if (box.innerHTML) { box.innerHTML = ''; return; }
-  const sum = V2_FAIL_ROWS.reduce((s, r) => s + r.count, 0);
-  let left = total;
-  const rows = V2_FAIL_ROWS.map((r, i) => {
-    const n = i === V2_FAIL_ROWS.length - 1 ? left : Math.round(total * r.count / sum);
-    left -= n;
-    const cat = V2_FAIL_CATS.find(c => c.key === r.cat);
-    return { cat, n, vendor: r.vendor, code: r.codes[0] };
-  }).filter(r => r.n > 0);
-  box.innerHTML = `<table class="table stats-table" style="margin-top:12px"><thead><tr><th>失败分类</th><th class="v2-num">条数</th><th class="v2-num">占比</th><th>主要原始码</th><th>建议动作</th></tr></thead>
-    <tbody>${rows.map(r => `<tr><td>${r.cat.label}</td><td class="v2-num">${fmtN(r.n)}</td><td class="v2-num">${pct(r.n, total)}</td><td><code>${r.code[0]}</code> ${esc(r.code[1])}</td><td>${r.cat.action}</td></tr>`).join('')}</tbody></table>
-    <p class="v2-hint" style="margin-top:6px">本任务范围（6.3.3）；失败 = 推送至供应商失败条数 + 供应商推送失败条数 + 过期条数。</p>`;
-}
-
-/* ================= 任务列表组件（6.8.6 P1） ================= */
+/* ================= 任务列表组件（6.8.5 P1） ================= */
 const sdListF = { activity: '', site: '', status: '', time: '', page: 1 };
 function sdRenderList() {
   if (!sdReady) return;
@@ -601,15 +531,14 @@ function sdRenderList() {
       <span>创建时间</span>${sel('lfTime', [['today', '今天'], ['7d', '近 7 天']], sdListF.time)}
     </div>
     <div class="table-scroll" style="max-height:none"><table class="table stats-table">
-      <thead><tr><th>任务</th><th>任务类型</th><th>通道</th><th>产品线</th><th>任务状态</th><th>审批人</th><th>进度</th><th>预计完成</th><th>操作</th></tr></thead>
+      <thead><tr><th>任务</th><th>任务类型</th><th>通道</th><th>产品线</th><th>任务状态</th><th>审批人</th><th class="v2-num">推送至供应商条数</th><th>操作</th></tr></thead>
       <tbody>${shown.length ? shown.map(t => {
-        const { pct: p } = sdProgress(t);
-        const eta = !sdIsActive(t) ? (t.status === 'done' ? `完成 ${t.finishedAt || '-'}` : '-') : t.approval === 'pending' ? '审批后约 3 分钟开始' : `${t.estFinish} <span class="v2-pm">±${t.range || 1} 分</span>${t.estimated ? '<span class="v2-est">估算</span>' : ''}`;
+        const { f } = sdProgress(t);
         return `<tr><td>${esc(t.name)}<div class="v2-hint">${t.id}</div></td><td>${sdIsSys(t) ? `系统调用<div class="v2-hint">${esc(t.taskCode)}</div>` : '手动发送'}</td><td>${sdChTags(t)}</td><td>${plName(t.site)}</td>
           <td>${sdStatusTag(t)}</td><td>${sdApprover(t)}</td>
-          <td>${sdIsSys(t) ? `调用 ${fmtN(t.calls || 0)} 次` : `<span class="sd-mini-prog"><span class="v2-prog"><i style="width:${p}%"></i></span>${p}%</span>`}</td><td>${sdIsSys(t) ? '-' : eta}</td>
+          <td class="v2-num">${fmtN(sdIsSys(t) ? (t.sentSum || 0) : f.submitted)}</td>
           <td><button class="link-btn" data-lview="${t.id}">详情</button>${sdIsActive(t) ? `<button class="link-btn link-btn-danger" data-lstop="${t.id}">终止</button>` : ''}</td></tr>`;
-      }).join('') : '<tr><td colspan="9" class="v2-muted" style="text-align:center;padding:24px">暂无数据</td></tr>'}</tbody></table></div>
+      }).join('') : '<tr><td colspan="8" class="v2-muted" style="text-align:center;padding:24px">暂无数据</td></tr>'}</tbody></table></div>
     <div class="table-footer"><div class="pagination"><span class="v2-hint" style="margin-right:8px">共 ${rows.length} 条 · 每页 10 条</span>
       ${Array.from({ length: pages }, (_, i) => `<button class="page-btn ${i + 1 === sdListF.page ? 'active' : ''}" data-lp="${i + 1}">${i + 1}</button>`).join('')}</div></div>`;
   [['lfAct', 'activity'], ['lfSite', 'site'], ['lfStatus', 'status'], ['lfTime', 'time']].forEach(([id, k]) =>

@@ -1,42 +1,32 @@
-/* 邮件内容检测结果面板（PRD 6.9.2）——新建任务 / 编辑任务 / 模板编辑 / 审批详情共用
+/* 邮件内容检测结果面板（PRD 6.9.2）——新建任务 / 编辑任务 / 模板编辑共用（审批页不展示）
  * 用法：
- *   const ec = renderEmailCheck(container, { subject, preheader, bodyHtml, site, readOnly, records, onApply, onIgnore, onFooterChange });
- *   ec.update({ subject, bodyHtml, ... });  // 实时：字数、图文比例；促销词高亮在停止输入 1 秒后刷新
- *   ec.runFull();                            // 全量：含 AI 语义与服务商评分（保存模板 / 提交任务时）
- *   ec.getResult();                          // 存档结构：规则版本、命中项、分级、评分、采纳 / 忽略记录
+ *   const ec = renderEmailCheck(container, { subject, preheader, bodyHtml, site, readOnly, checked, records, onApply, onIgnore, onCheck });
+ *   ec.update({ subject, bodyHtml, ... });  // 编辑中不实时检测：只记下内容，已有结果标为「内容已修改」
+ *   ec.runFull();                            // 检测（保存模板 / 提交任务时，或点「重新检测」）
+ *   ec.getResult();                          // 存档结构（只随任务存档）：规则版本、命中项、分级、忽略记录；checked=false 表示未检测
  *   ecAnalyze(input, { full })               // 纯函数，无面板时也可调用（提交时存档）
+ * 本期只做词库检测；AI 语义 / AI 改写 / OneSignal 评分为 P1（6.9.5），由 RH_EMAIL_AI / RH_EMAIL_SCORE 开关控制。
  * 只提醒不阻断：任何分级都不影响保存 / 提交。 */
 
 const EC_RULE_VERSION = 'R2026.11-03';
 const EC_TEXT_RATIO_MIN = 60;   // E2-1 图文比例阈值（6.9.4 默认 60%）
 const EC_IMAGE_ONLY_MAX = 10;   // E2-2 纯图阈值（默认 10%）
 const EC_FIRST_PARA_LEN = 300;  // E1 首段范围（字符）
+/* P1 开关（v2-data.js，默认 false）：AI 语义识别 + AI 改写 / OneSignal 评分 */
+const ecAiOn = () => typeof RH_EMAIL_AI !== 'undefined' && !!RH_EMAIL_AI;
+const ecScoreOn = () => typeof RH_EMAIL_SCORE !== 'undefined' && !!RH_EMAIL_SCORE;
 
-/* 词库（6.9.4 初始词库示意，分高 / 中两级） */
+/* 词库（6.9.4 初始词库示意：全局一份，不分语言 / 产品线，分高 / 中两级） */
 const EC_WORDS = {
   high: ['Free Money', 'Win Big', 'No Deposit', 'Claim Now', 'Casino', 'Bet', 'Bonus', 'Jackpot', 'Win', 'Free', '$$$', '免费', '中大奖', '稳赚'],
   mid: ['Act now', 'Offer', 'Exclusive', 'Limited', 'Urgent', '限时', '加赠', '独家'],
 };
 /* 一期敏感词（规则不变：命中则该消息发送时失败） */
 const EC_SENSITIVE = ['shabu', '代充', '套现', '洗钱'];
-/* AI 语义诱导（E1-4，示意：无关键词命中时的补充判定） */
+/* AI 语义诱导（E1-4，P1，示意：无关键词命中时的补充判定） */
 const EC_AI_PATTERNS = [/guarantee/i, /easy money/i, /100% (?:win|sure)/i, /必中/, /包赢/];
 
-/* 系统 Footer 版本（按产品线维护，见 6.9.3；停用版本触发 E3-2） */
-const EC_FOOTERS = [
-  { site: 'bp-growth', ver: 'v3 2026-11', status: '启用' },
-  { site: 'bp-growth', ver: 'v2 2026-06', status: '停用' },
-  { site: 'bp-poc', ver: 'v2 2026-10', status: '启用' },
-  { site: 'bp-vip', ver: 'v1 2026-09', status: '启用' },
-  { site: 'bp-coc', ver: 'v1 2026-09', status: '启用' },
-  { site: 'gamezone', ver: 'v1 2026-08', status: '启用' },
-  { site: 'arenaplus', ver: 'v1 2026-08', status: '启用' },
-];
-function ecFootersOf(site) {
-  const list = EC_FOOTERS.filter(f => f.site === site);
-  return list.length ? list : [{ site: site || '-', ver: 'v1 默认', status: '启用' }];
-}
-function ecDefaultFooter(site) { return ecFootersOf(site).find(f => f.status === '启用')?.ver || ecFootersOf(site)[0].ver; }
+/* 系统 Footer：每产品线一份，法务改文案直接更新，无版本（6.9.3）；默认带入、不可删除 */
 
 const ecEsc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ecNowStr = () => { const d = new Date(); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; };
@@ -89,7 +79,7 @@ function ecHighlight(text, hits) {
   return out + ecEsc(text.slice(pos));
 }
 
-/* 正文解析：首段、其余部分、纯文本字数、图片（面积折算字符数）与缺 alt */
+/* 正文解析：首段、其余部分、纯文本字数、图片（面积折算字符数） */
 function ecParseBody(bodyHtml) {
   const html = String(bodyHtml || '');
   const tmp = document.createElement('div');
@@ -161,7 +151,7 @@ function ecAnalyze(input = {}, { full = false } = {}) {
     const hi = hits.filter(h => h.level === 'high');
     const mi = hits.filter(h => h.level === 'mid');
     if (hits.length) anyHit = true;
-    const rewrite = sc.applicable ? ecRewrite(sc.text) : '';
+    const rewrite = sc.applicable && ecAiOn() ? ecRewrite(sc.text) : '';
     if (hi.length) {
       push({ code: 'E1-1', level: 'strong', field: sc.key, text: `${sc.label}含高风险促销词：${words(hi)}`, rewrite });
     }
@@ -172,7 +162,7 @@ function ecAnalyze(input = {}, { full = false } = {}) {
   const restHits = ecFindWords(body.rest);
   if (restHits.length) push({ code: 'E1-3', level: 'tip', text: `正文其余部分含促销词：${words(restHits)}，建议弱化表述` });
 
-  if (full && !anyHit && EC_AI_PATTERNS.some(re => re.test(subject + ' ' + body.firstPara))) {
+  if (full && ecAiOn() && !anyHit && EC_AI_PATTERNS.some(re => re.test(subject + ' ' + body.firstPara))) {
     push({ code: 'E1-4', level: 'mid', field: 'firstPara', text: 'AI 语义判定：主题 / 首段含诱导性促销表述', rewrite: ecRewrite(body.firstPara) });
   }
 
@@ -198,16 +188,12 @@ function ecAnalyze(input = {}, { full = false } = {}) {
       push({ code: 'E2-2', level: 'strong', text: `纯图邮件：文本占比 ${ratio === null ? 0 : ratio}%（或正文无可读文本），易被判垃圾邮件，建议把图上文字改为 HTML 文本` });
     } else if (ratio < EC_TEXT_RATIO_MIN) {
       push({ code: 'E2-1', level: 'mid', text: `图文比例 ${ratio}%，低于 ${EC_TEXT_RATIO_MIN}%` });
+    } else {
+      push({ code: 'E2-1', level: 'pass', text: `图文比例 ${ratio}%，不低于 ${EC_TEXT_RATIO_MIN}%` });
     }
   }
-  const noAlt = body.imgs.filter(i => !i.alt).length;
-  if (noAlt) push({ code: 'E2-3', level: 'tip', text: `${noAlt} 张图片缺少 alt 文本` });
 
-  /* E3 Footer（系统 Footer 强制带入，要素齐全；停用版本提醒） */
-  const footers = ecFootersOf(input.site);
-  const footerVer = input.footerVersion || ecDefaultFooter(input.site);
-  const footer = footers.find(f => f.ver === footerVer) || footers[0];
-  if (footer.status === '停用') push({ code: 'E3-2', level: 'mid', text: `Footer 版本 ${footer.ver} 已停用，请换为启用版本` });
+  /* E3 Footer（该产品线系统 Footer 强制带入，要素齐全） */
   push({ code: 'E3-1', level: 'pass', text: 'Footer 要素齐全（地址 · 牌照 · 18+ · 退订）' });
 
   /* S 一期敏感词 */
@@ -219,8 +205,8 @@ function ecAnalyze(input = {}, { full = false } = {}) {
   items.forEach(i => { if (counts[i.level] !== undefined) counts[i.level]++; });
   return {
     items, counts, ratio, chars: body.chars, imgCount: body.imgs.length, highlights,
-    footer: { site: input.site || '', ver: footer.ver, status: footer.status },
-    score: null, /* E4：OneSignal 评分接口未上线时显示「暂无」 */
+    footer: { site: input.site || '' },
+    score: null, /* E4：OneSignal 评分 P1（RH_EMAIL_SCORE），未上线显示「暂无」 */
     ruleVersion: EC_RULE_VERSION, full, checkedAt: ecNowStr(),
   };
 }
@@ -248,27 +234,25 @@ function ecSummaryHtml(counts) {
   return `<span class="ec-count strong">强提醒 ${counts.strong}</span><span class="ec-sep">·</span><span class="ec-count mid">提醒 ${counts.mid}</span><span class="ec-sep">·</span><span class="ec-count tip">建议 ${counts.tip}</span>`;
 }
 
-/* 面板渲染 */
+/* 面板渲染：编辑中不实时检测；保存模板 / 提交任务时检测，或点「重新检测」（6.9.2） */
 function renderEmailCheck(container, opts = {}) {
   if (!container) return null;
-  let input = { subject: '', preheader: '', bodyHtml: '', site: '', footerVersion: '', imageRatio: undefined, ...opts };
+  let input = { subject: '', preheader: '', bodyHtml: '', site: '', imageRatio: undefined, ...opts };
   const readOnly = !!opts.readOnly;
   let records = Array.isArray(opts.records) ? opts.records.map(r => ({ ...r })) : [];
   let ignored = records.some(r => r.action === '已忽略');
-  let full = !!opts.full;
-  let result = ecAnalyze(input, { full });
-  let hlResult = result;       // 促销词高亮：停止输入 1 秒后刷新
-  let hlTimer = null;
+  let result = readOnly || opts.checked ? ecAnalyze(input, { full: true }) : null;
+  let stale = false;
   container.classList.add('ec-host');
 
   function itemHtml(it, idx) {
-    const canApply = !readOnly && it.rewrite && (it.field === 'subject' || it.field === 'firstPara');
+    const canApply = !readOnly && ecAiOn() && it.rewrite && (it.field === 'subject' || it.field === 'firstPara');
     const adopted = records.find(r => r.action === '已采纳' && r.code === it.code && r.field === it.field && r.after === it.rewrite);
     return `<div class="v2-ci ${it.level}">
       <span class="dot-l"></span>
       <div class="ec-ci-main">
         <div><span class="ec-lv ${it.level}">${EC_LEVEL[it.level]}</span><span class="ec-code">${it.code}</span>${ecEsc(it.text)}</div>
-        ${it.rewrite ? `<div class="sugg"><span class="ec-sugg-label">AI 改写建议（${EC_FIELD_LABEL[it.field] || ''}）</span>${ecEsc(it.rewrite)}
+        ${it.rewrite && ecAiOn() ? `<div class="sugg"><span class="ec-sugg-label">AI 改写建议（${EC_FIELD_LABEL[it.field] || ''}）</span>${ecEsc(it.rewrite)}
           ${canApply ? `<button type="button" class="btn btn-outline btn-sm ec-apply" data-ec-apply="${idx}">${it.field === 'firstPara' ? '采纳改写' : '采纳'}</button>` : ''}
           ${adopted ? '<span class="tag tag-success ec-adopted">已采纳</span>' : ''}</div>` : ''}
       </div>
@@ -276,53 +260,48 @@ function renderEmailCheck(container, opts = {}) {
   }
 
   function hlRow(label, key) {
-    const h = hlResult.highlights[key];
+    const h = result.highlights[key];
     return `<div class="ec-hl-row"><span class="ec-hl-label">${label}</span><span class="ec-hl-text">${ecHighlight(h?.text || '', h?.hits || [])}</span></div>`;
   }
 
   function render() {
-    const c = result.counts;
-    const ratio = result.ratio;
-    const ratioCls = ratio === null ? '' : ratio < EC_IMAGE_ONLY_MAX ? 'danger' : ratio < EC_TEXT_RATIO_MIN ? 'warn' : 'ok';
-    const footers = ecFootersOf(input.site).filter(f => f.status === '启用');
-    const empty = !input.subject && !result.chars && !result.imgCount;
-    const order = { strong: 0, mid: 1, tip: 2, pass: 3 };
-    const items = result.items.map((it, i) => ({ it, i })).sort((a, b) => order[a.it.level] - order[b.it.level]);
-    container.innerHTML = `
-      <div class="v2-check ec-panel${readOnly ? ' is-readonly' : ''}">
-        <div class="v2-check-head">
-          <span class="ec-title"><i data-lucide="shield-check"></i>检测结果${readOnly ? '<span class="tag tag-gray-outline">只读</span>' : ''}</span>
-          <span class="ec-head-right">${ecSummaryHtml(c)}<span class="ec-score" title="OneSignal 评分接口未上线时显示暂无">评分 暂无</span></span>
-        </div>
-        <div class="v2-check-body">
-          ${empty && !readOnly ? '<div class="v2-hint">填写主题与正文后实时检测；保存 / 提交时执行全量检测（含 AI 语义与服务商评分）</div>' : ''}
+    const plText = ecEsc(typeof plName === 'function' ? plName(input.site) : input.site) || '-';
+    const footerRow = `<div class="ec-block ec-footer-row">
+            <span class="ec-block-title">Footer</span>
+            <span class="tag tag-info">${input.site ? `系统 Footer · ${plText}` : '系统 Footer（随所选产品线带入）'}</span>
+            <span class="v2-hint">按产品线自动追加在正文末尾，不可删除</span>
+          </div>`;
+    let bodyHtml;
+    if (!result) {
+      bodyHtml = `<div class="v2-hint ec-pending">${stale ? '内容已修改，保存 / 提交时重新检测' : '保存模板 / 提交任务时自动检测（促销词库、主题形式、图文比例、Footer 要素、敏感词）；也可点「重新检测」立即检测'}</div>
+          ${footerRow}`;
+    } else {
+      const order = { strong: 0, mid: 1, tip: 2, pass: 3 };
+      const items = result.items.map((it, i) => ({ it, i })).sort((a, b) => order[a.it.level] - order[b.it.level]);
+      bodyHtml = `
           <div class="ec-block">
             <div class="ec-block-title">促销词高亮 <span class="ec-legend"><mark class="v2-hl">高风险</mark><mark class="v2-hl mid">中风险</mark></span></div>
             ${hlRow('主题', 'subject')}${hlRow('预览文本', 'preheader')}${hlRow('首段', 'firstPara')}
           </div>
-          <div class="ec-block">
-            <div class="ec-block-title">图文比例 <span class="v2-hint">文本占比，建议 ≥ ${EC_TEXT_RATIO_MIN}%；正文 ${result.chars} 字 · 图片 ${result.imgCount} 张</span></div>
-            <div class="ec-ratio-row">
-              <div class="v2-ratio ec-ratio ${ratioCls}"><i style="width:${ratio ?? 0}%"></i><b class="ec-ratio-mark" style="left:${EC_TEXT_RATIO_MIN}%"></b></div>
-              <span class="ec-ratio-val ${ratioCls}">${ratio === null ? '—' : ratio + '%'}</span>
-            </div>
-          </div>
-          <div class="ec-block ec-footer-row">
-            <span class="ec-block-title">Footer</span>
-            <span class="tag tag-info">系统 Footer ${ecEsc(result.footer.ver)} · ${ecEsc(typeof plName === 'function' ? plName(input.site) : input.site) || '-'}</span>
-            ${result.footer.status === '停用' ? '<span class="tag tag-danger">已停用</span>' : ''}
-            ${!readOnly ? `<select class="ec-footer-sel" title="换版本">${footers.map(f => `<option value="${ecEsc(f.ver)}" ${f.ver === result.footer.ver ? 'selected' : ''}>换版本：${ecEsc(f.ver)}</option>`).join('')}</select>` : ''}
-            <span class="v2-hint">系统 Footer 自动追加在正文末尾，不可删除</span>
-          </div>
+          ${footerRow}
           <div class="ec-items">${items.map(({ it, i }) => itemHtml(it, i)).join('')}
-            <div class="v2-ci tip"><span class="dot-l"></span><div class="ec-ci-main"><span class="ec-lv tip">评分</span><span class="ec-code">E4</span>OneSignal 评分：暂无</div></div>
+            ${ecScoreOn() ? '<div class="v2-ci tip"><span class="dot-l"></span><div class="ec-ci-main"><span class="ec-lv tip">评分</span><span class="ec-code">E4</span>OneSignal 评分：暂无</div></div>' : ''}
           </div>
-          <div class="ec-meta v2-hint">规则版本 ${result.ruleVersion} · ${result.full ? '全量检测' : '实时检测'}于 ${result.checkedAt}${result.full ? '' : '（AI 语义与评分在保存 / 提交时执行）'} · 只提醒不阻断</div>
-          ${records.length ? `<div class="ec-block"><div class="ec-block-title">采纳 / 忽略记录</div>
+          <div class="ec-meta v2-hint">规则版本 ${result.ruleVersion} · 检测于 ${result.checkedAt} · 正文 ${result.chars} 字 · 图片 ${result.imgCount} 张 · 只提醒不阻断</div>`;
+    }
+    container.innerHTML = `
+      <div class="v2-check ec-panel${readOnly ? ' is-readonly' : ''}">
+        <div class="v2-check-head">
+          <span class="ec-title"><i data-lucide="shield-check"></i>检测结果${readOnly ? '<span class="tag tag-gray-outline">只读</span>' : ''}</span>
+          <span class="ec-head-right">${result ? ecSummaryHtml(result.counts) : '<span class="v2-muted">未检测</span>'}${ecScoreOn() ? '<span class="ec-score" title="OneSignal 评分接口未上线时显示暂无">评分 暂无</span>' : ''}</span>
+        </div>
+        <div class="v2-check-body">
+          ${bodyHtml}
+          ${records.length ? `<div class="ec-block"><div class="ec-block-title">${ecAiOn() ? '采纳 / 忽略记录' : '忽略记录'}</div>
             <ul class="ec-records">${records.map(r => `<li><span class="tag ${r.action === '已采纳' ? 'tag-success' : 'tag-gray'}">${r.action}</span>${ecEsc(r.desc)}<span class="v2-hint">${ecEsc(r.by || '')} ${ecEsc(r.time || '')}</span></li>`).join('')}</ul></div>` : ''}
           ${!readOnly ? `<div class="ec-actions">
             <button type="button" class="btn btn-outline btn-sm ec-recheck"><i data-lucide="refresh-cw"></i>重新检测</button>
-            <button type="button" class="btn btn-outline btn-sm ec-ignore" ${ignored ? 'disabled' : ''}>${ignored ? '已忽略全部提醒' : '忽略全部提醒并继续'}</button>
+            ${result ? `<button type="button" class="btn btn-outline btn-sm ec-ignore" ${ignored ? 'disabled' : ''}>${ignored ? '已忽略全部提醒' : '忽略全部提醒并继续'}</button>` : ''}
           </div>` : ''}
         </div>
       </div>`;
@@ -332,14 +311,14 @@ function renderEmailCheck(container, opts = {}) {
 
   function bind() {
     container.querySelectorAll('[data-ec-apply]').forEach(btn => btn.addEventListener('click', () => {
-      const it = result.items[Number(btn.dataset.ecApply)];
+      const it = result?.items[Number(btn.dataset.ecApply)];
       if (!it) return;
       const before = it.field === 'subject' ? input.subject : (ecParseBody(input.bodyHtml).firstPara);
       records.push({ action: '已采纳', code: it.code, field: it.field, before, after: it.rewrite, desc: `${it.code} ${EC_FIELD_LABEL[it.field]}改写：${it.rewrite}`, by: 'marvin@', time: ecNowStr() });
       if (it.field === 'subject') input.subject = it.rewrite;
       else input.bodyHtml = ecReplaceFirstPara(input.bodyHtml, it.rewrite);
       opts.onApply?.(it.field, it.field === 'subject' ? it.rewrite : input.bodyHtml, it);
-      recompute(true);
+      api.runFull();
       if (typeof showToast === 'function') showToast(`已采纳改写建议（${EC_FIELD_LABEL[it.field]}），可再编辑`);
     }));
     container.querySelector('.ec-recheck')?.addEventListener('click', () => {
@@ -353,30 +332,19 @@ function renderEmailCheck(container, opts = {}) {
       opts.onIgnore?.(api.getResult());
       if (typeof showToast === 'function') showToast('已记录「已忽略」，可继续保存 / 提交');
     });
-    container.querySelector('.ec-footer-sel')?.addEventListener('change', e => {
-      input.footerVersion = e.target.value;
-      records.push({ action: '已采纳', code: 'E3', desc: `Footer 换版本为 ${e.target.value}`, by: 'marvin@', time: ecNowStr() });
-      opts.onFooterChange?.(e.target.value);
-      recompute(true);
-    });
-  }
-
-  function recompute(immediateHl) {
-    result = ecAnalyze(input, { full });
-    if (immediateHl) { hlResult = result; render(); return; }
-    render();
-    clearTimeout(hlTimer);
-    hlTimer = setTimeout(() => { hlResult = result; render(); }, 1000);
   }
 
   const api = {
-    update(partial = {}) { input = { ...input, ...partial }; full = false; recompute(false); },
-    runFull() { full = true; result = ecAnalyze(input, { full: true }); hlResult = result; render(); return api.getResult(); },
-    getResult() { return { ...result, records: records.map(r => ({ ...r })), ignored, footerVersion: result.footer.ver }; },
+    /* 编辑中不实时检测：只更新内容；已有结果作废，提示保存 / 提交时重新检测 */
+    update(partial = {}) {
+      input = { ...input, ...partial };
+      if (result && !readOnly) { result = null; stale = true; render(); opts.onCheck?.(api.getResult()); }
+    },
+    runFull() { result = ecAnalyze(input, { full: true }); stale = false; render(); const r = api.getResult(); opts.onCheck?.(r); return r; },
+    getResult() { return { ...(result || {}), checked: !!result, records: records.map(r => ({ ...r })), ignored }; },
     getInput() { return { ...input }; },
-    destroy() { clearTimeout(hlTimer); container.innerHTML = ''; container.classList.remove('ec-host'); },
+    destroy() { container.innerHTML = ''; container.classList.remove('ec-host'); },
   };
-  hlResult = result;
   render();
   return api;
 }
@@ -389,7 +357,6 @@ function ecInputFromContent(content, site) {
     preheader: c.preheader ?? c.subtitle ?? '',
     bodyHtml: c.contentType === 'html' && c.htmlFile ? (c.htmlBody || '') : (c.body || ''),
     imageRatio: typeof c.imageRatio === 'number' ? c.imageRatio : undefined,
-    footerVersion: c.footerVersion || '',
     site: site || '',
   };
 }

@@ -57,6 +57,9 @@ const RH_QUEUE_STOP = false;
 const RH_QUEUE_REORDER = false;
 /* 发送中改文案 / 内容版本记录本期不做：改文案走终止 + 变更（Marvin 2026-11-25，D32） */
 const RH_EDIT_CONTENT = false;
+/* 邮件检测 P1（Marvin 2026-12-10，PRD 6.9.5）：AI 语义识别 + AI 改写建议 / OneSignal 评分本期不做，本期只做词库检测 */
+const RH_EMAIL_AI = false;
+const RH_EMAIL_SCORE = false;
 
 /* ---- 两维状态（4.4.4） ---- */
 const V2_TASK_STATUS = {
@@ -155,10 +158,10 @@ const V2_FAIL_ROWS = [
 
 /* ---- 接入方（6.7） ---- */
 const V2_APPS = [
-  { name: '星灵',     appId: 'xl_01', owner: 'ken@',  bls: ['BP'], sites: 'BP 全部（含未来新增）', channels: ['SMS', '邮件', 'Push'], cats: ['营销'], approval: '模板免审', usage: 312000, quota: 500000, rate: 50, status: '启用', callback: 'https://xingling.internal/reach/callback' },
-  { name: '用户中心', appId: 'uc_01', owner: 'jay@',  bls: ['BP', 'GP'], sites: 'bingoplus · perya · pinoyplay', channels: ['SMS', 'Push', '站内信'], cats: ['营销', 'OTP'], approval: '模板免审', usage: 48200, quota: 200000, rate: 100, status: '启用', callback: 'https://uc.internal/notify/reach' },
-  { name: '风控平台', appId: 'rc_01', owner: 'mia@',  bls: ['BP'], sites: 'bp-growth', channels: ['SMS'], cats: ['营销'], approval: '逐任务审批', usage: 2100, quota: 20000, rate: 10, status: '启用', callback: '' },
-  { name: 'MMS 活动中心', appId: 'mms_01', owner: 'leo@', bls: ['GP'], sites: 'gamezone', channels: ['SMS', '邮件'], cats: ['营销'], approval: '逐任务审批', usage: 0, quota: 100000, rate: 20, status: '停用', callback: '' },
+  { name: '星灵',     appId: 'xl_01', prefix: 'XL', allowOtp: false, owner: 'ken@',  bls: ['BP'], sites: 'BP 全部（含未来新增）', channels: ['SMS', '邮件', 'Push'], cats: ['营销'], approval: '模板免审', usage: 312000, quota: 500000, rate: 50, status: '启用', callback: 'https://xingling.internal/reach/callback' },
+  { name: '用户中心', appId: 'uc_01', prefix: 'UC', allowOtp: true, owner: 'jay@',  bls: ['BP', 'GP'], sites: 'bingoplus · perya · pinoyplay', channels: ['SMS', 'Push', '站内信'], cats: ['营销', 'OTP'], approval: '模板免审', usage: 48200, quota: 200000, rate: 100, status: '启用', callback: 'https://uc.internal/notify/reach' },
+  { name: '风控平台', appId: 'rc_01', prefix: 'RC', allowOtp: false, owner: 'mia@',  bls: ['BP'], sites: 'bp-growth', channels: ['SMS'], cats: ['营销'], approval: '逐任务审批', usage: 2100, quota: 20000, rate: 10, status: '启用', callback: '' },
+  { name: 'MMS 活动中心', appId: 'mms_01', prefix: 'MMS', allowOtp: false, owner: 'leo@', bls: ['GP'], sites: 'gamezone', channels: ['SMS', '邮件'], cats: ['营销'], approval: '逐任务审批', usage: 0, quota: 100000, rate: 20, status: '停用', callback: '' },
 ];
 
 /* ---- 通用小工具 ---- */

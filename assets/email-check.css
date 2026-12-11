@@ -19,18 +19,8 @@
 .ec-hl-label { flex: none; width: 56px; color: var(--text-3); font-size: 12px; padding-top: 1px; }
 .ec-hl-text { flex: 1; min-width: 0; word-break: break-word; }
 .ec-empty { color: var(--text-3); }
-.ec-ratio-row { display: flex; align-items: center; gap: 10px; }
-.ec-ratio { position: relative; flex: 1; overflow: visible; }
-.ec-ratio i { border-radius: 4px; }
-.ec-ratio.danger i { background: var(--danger); }
-.ec-ratio.warn i { background: var(--warning); }
-.ec-ratio-mark { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--text-3); border-radius: 1px; }
-.ec-ratio-val { width: 44px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ec-ratio-val.danger { color: var(--danger); }
-.ec-ratio-val.warn { color: var(--warning); }
-.ec-ratio-val.ok { color: var(--success); }
 .ec-footer-row { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; }
-.ec-footer-sel { height: 26px; border: 1px solid var(--line); border-radius: var(--radius-s); padding: 0 6px; font-size: 12px; color: var(--text-1); background: #fff; }
+.ec-pending { padding: 4px 0; line-height: 1.6; }
 .ec-items { display: flex; flex-direction: column; gap: 8px; border-top: 1px dashed var(--line); padding-top: 10px; }
 .ec-ci-main { flex: 1; min-width: 0; }
 .ec-lv { display: inline-block; font-size: 11px; line-height: 16px; padding: 0 4px; border-radius: 3px; margin-right: 4px; }

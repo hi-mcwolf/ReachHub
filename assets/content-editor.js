@@ -702,7 +702,6 @@ function createContentEditor({ container, channel, value, onChange, showTemplate
       contentType: container.querySelector('input[name="ceEmailType"]:checked')?.value || contentType,
       subject: container.querySelector('.ce-subject')?.value ?? data.subject,
       preheader: container.querySelector('.ce-preheader')?.value ?? data.preheader,
-      footerVersion: data.footerVersion,
       sender: container.querySelector('.ce-sender')?.value ?? data.sender,
       body: getRteHtml(data.body),
       htmlFile: data.htmlFile,

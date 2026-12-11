@@ -50,3 +50,4 @@
 .ta-ai-text { font-size: 14px; color: var(--text-1); line-height: 1.6; }
 .ta-ai-basis { margin-top: 8px; max-width: 720px; }
 .ta-ai-basis td { font-size: 12px; padding: 6px 10px; }
+.ta-fail-head .fa-filter-chip{white-space:nowrap}

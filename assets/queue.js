@@ -1,4 +1,4 @@
-/* 队列管理：通道态势 / 队列详情 / 调度审计日志 / 调度参数（PRD 6.5、6.11 节点 9–12、流程 2）
+/* 队列管理：通道态势（只覆盖短信）/ 队列详情（PRD 6.5；Marvin 2026-12-10 删份额列、切回、调度审计页；切换供应商记系统操作日志）
  * 依赖 common.js + v2-data.js；任务、账号复用 V2_TASKS / V2_ACCOUNTS；页面私有变量以 Q / QUEUE_ 开头 */
 
 /* ---------- 页面私有 mock（演示数据） ---------- */
@@ -20,7 +20,7 @@ const QUEUE_LIVE = {
 const QUEUE_EXPIRE = { T20260713007: '18:10' };
 /* 演示视角的「队列管理」业务线范围（6.11.2：通道管理员按所辖业务线） */
 const QUEUE_BL_SCOPE = { channel: ['BP'], admin: null };
-const QUEUE_ACTIONS = RH_JUMP_RESERVE ? ['排序', '插队', '取消插队', '切换供应商', '切回', '占位设置', '占位取消', '计划占位设置', '计划占位取消', '占位生效', '终止'] : ['切换供应商', '切回']; /* 终止在任务记录操作（Marvin 2026-11-25） */
+const QUEUE_ACTIONS = RH_JUMP_RESERVE ? ['排序', '插队', '取消插队', '切换供应商', '占位设置', '占位取消', '计划占位设置', '计划占位取消', '占位生效', '终止'] : ['切换供应商']; /* 终止在任务记录操作（Marvin 2026-11-25）；切回 = 再切换一次（2026-12-10） */
 const QUEUE_STATUS_TAG = {
   正常: 'tag-success', 拥堵: 'tag-danger', /* 队列状态只有两种（Marvin 2026-11-12）；停用账号不列出 */
 };
@@ -52,7 +52,7 @@ function qDur(sec) {
   if (m) return r && m < 10 ? `${m}m ${r}s` : `${m}m`;
   return `${r}s`;
 }
-function qShortId(id) { return 'T…' + id.replace(/-SW$/, '').slice(-3); }
+function qShortId(id) { return 'T…' + id.replace(/(-SW)+$/, '').slice(-3); }
 function qAcct(id) { return V2_ACCOUNTS.find(a => a.id === id); }
 function qQueueName(a) { return `${a.channel} · ${a.vendor} · ${a.id}`; }
 function qScope() { return QUEUE_BL_SCOPE[demoRole()] || null; }
@@ -297,19 +297,17 @@ function qRenderBoard() {
   const host = document.getElementById('paneBoard');
   const f = QS.filters;
   const scopeBls = V2_BUSINESS_LINES.map(b => b.code).filter(qInScope);
-  const vendorOpts = [...new Set(V2_ACCOUNTS.filter(a => !f.channel || a.channel === f.channel).map(a => a.vendor))];
+  const vendorOpts = [...new Set(V2_ACCOUNTS.filter(a => a.channel === 'SMS').map(a => a.vendor))];
   f.vendors = f.vendors.filter(v => vendorOpts.includes(v));
   const openMs = host.querySelector('.q-ms-panel:not([hidden])');
   const openKey = openMs ? openMs.closest('[data-ms]').dataset.ms : null;
-  const rows = V2_ACCOUNTS.filter(a => qInScope(a.bl) && a.status !== '停用').map(a => ({ a, s: qAcctStats(a) })).filter(({ a, s }) =>
+  const rows = V2_ACCOUNTS.filter(a => a.channel === 'SMS' && qInScope(a.bl) && a.status !== '停用').map(a => ({ a, s: qAcctStats(a) })).filter(({ a, s }) =>
     (!f.channel || a.channel === f.channel) && (!f.vendors.length || f.vendors.includes(a.vendor)) &&
     (!f.bl || a.bl === f.bl) && (!f.statuses.length || f.statuses.includes(s.status)));
   const scope = qScope();
   host.innerHTML = `
     <section class="card filter-card">
       <div class="filter-row">
-        <div class="filter-item"><span class="filter-label">通道</span>
-          <select class="select" id="qfChannel"><option value="">全部</option>${V2_CHANNELS.map(c => `<option ${c === f.channel ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
         ${qMultiHtml('vendors', '供应商', vendorOpts, f.vendors)}
         <div class="filter-item"><span class="filter-label">业务线</span>
           <select class="select" id="qfBl"><option value="">全部</option>${scopeBls.map(b => `<option ${b === f.bl ? 'selected' : ''}>${b}</option>`).join('')}</select></div>
@@ -319,7 +317,7 @@ function qRenderBoard() {
     </section>
     <section class="card table-card">
       <div class="table-card-head v2-flex-between">
-        <h4 class="card-title">通道态势 ${scope ? `<span class="q-sub">权限范围：${scope.join('、')} 业务线</span>` : ''}</h4>
+        <h4 class="card-title">通道态势 <span class="q-sub">本期只覆盖短信</span>${scope ? `<span class="q-sub">权限范围：${scope.join('、')} 业务线</span>` : ''}</h4>
         <div class="q-toolbar" style="margin-bottom:12px"><span class="v2-live">自动刷新 10 秒</span>
           <button class="btn btn-outline btn-sm" id="qRefresh"><i data-lucide="refresh-cw"></i>手动刷新</button></div>
       </div>
@@ -342,7 +340,6 @@ function qRenderBoard() {
         </table>
       </div>
     </section>`;
-  host.querySelector('#qfChannel').addEventListener('change', e => { f.channel = e.target.value; qRenderBoard(); refreshIcons(); });
   host.querySelector('#qfBl').addEventListener('change', e => { f.bl = e.target.value; qRenderBoard(); refreshIcons(); });
   host.querySelector('#qfReset').addEventListener('click', () => { QS.filters = { channel: '', vendors: [], bl: '', statuses: [] }; qRenderBoard(); refreshIcons(); });
   host.querySelector('#qRefresh').addEventListener('click', () => { qRenderBoard(); qRenderClock(); refreshIcons(); showToast('已刷新'); });
@@ -392,9 +389,9 @@ function qRenderDetail(acctId) {
         ${typeof qsToolbarHtml === 'function' ? qsToolbarHtml(a) : ''}</div>
       <div class="table-scroll">
         <table class="table stats-table q-table">
-          <thead><tr>${typeof qsHeadCell === 'function' ? qsHeadCell(a) : ''}<th>位置</th><th>任务</th><th>产品线</th><th>来源 / 创建人</th><th>任务状态</th>${RH_JUMP_RESERVE ? '<th>优先级</th>' : ''}
-            <th class="v2-num">份额 ${tipIcon('发送中任务近 1 分钟实际获得额度占比')}</th><th class="v2-num">剩余 / 目标</th><th>计划时间</th><th>预计开始</th><th>预计完成</th><th>操作</th></tr></thead>
-          <tbody id="qTaskBody">${sim.order.length ? sim.order.map((t, i) => qTaskRow(t, i, sim)).join('') : `<tr><td colspan="${RH_JUMP_RESERVE ? 13 : 12}" class="q-empty">队列为空</td></tr>`}</tbody>
+          <thead><tr>${typeof qsHeadCell === 'function' ? qsHeadCell(a) : ''}${RH_QUEUE_REORDER ? '<th>位置</th>' : ''}<th>任务</th><th>产品线</th><th>来源 / 创建人</th><th>任务状态</th>${RH_JUMP_RESERVE ? '<th>优先级</th>' : ''}
+            <th class="v2-num">剩余 / 目标</th><th>计划时间</th><th>预计开始</th><th>预计完成</th><th>操作</th></tr></thead>
+          <tbody id="qTaskBody">${sim.order.length ? sim.order.map((t, i) => qTaskRow(t, i, sim)).join('') : `<tr><td colspan="${10 + (RH_JUMP_RESERVE ? 1 : 0) + (RH_QUEUE_REORDER ? 1 : 0)}" class="q-empty">队列为空</td></tr>`}</tbody>
         </table>
       </div>
       ${hasNormalQueued && sim.order.some(t => t.qPrio === '高') ? '<div class="v2-hint" style="margin-top:8px">高优任务按插队 / 占位生效时间先后排列，不可在高优任务之间拖动排序。</div>' : ''}
@@ -430,7 +427,6 @@ function qTaskRow(t, i, sim) {
   const r = sim.res[t.id];
   const hi = t.qPrio === '高';
   const draggable = RH_QUEUE_REORDER && !hi && t.status === 'queued';
-  const share = t.status === 'sending' ? Math.round((sim.share[t.id] || 0) * 100) + '%' : '-';
   const src = t.source === 'API' ? `API · ${t.app} · ${t.operator}` : `手动 · ${t.creator}`;
   const start = r.start === 'started' ? '已开始' : r.start != null ? qClock(r.start) : '-';
   const ex = QUEUE_EXPIRE[t.id];
@@ -444,11 +440,10 @@ function qTaskRow(t, i, sim) {
   if (RH_QUEUE_STOP) ops.push(`<a class="link-btn link-btn-danger" data-stop="${t.id}">终止</a>`);
   ops.push(`<a class="link-btn" data-detail="${t.id}">详情</a>`);
   return `<tr class="${rowCls}" data-row="${t.id}" data-prio="${hi ? 'hi' : 'n'}" ${draggable ? 'draggable="true"' : ''}>
-    ${typeof qsRowCell === 'function' ? qsRowCell(t) : ''}<td><span class="q-pos">${draggable ? '<span class="v2-drag" title="拖动排序">⋮⋮</span>' : '<span class="q-nodrag"></span>'}${i + 1}</span></td>
+    ${typeof qsRowCell === 'function' ? qsRowCell(t) : ''}${RH_QUEUE_REORDER ? `<td><span class="q-pos">${draggable ? '<span class="v2-drag" title="拖动排序">⋮⋮</span>' : '<span class="q-nodrag"></span>'}${i + 1}</span></td>` : ''}
     <td class="q-wrap q-name"><a class="link-btn" data-detail="${t.id}" title="${t.id}">${qShortId(t.id)} ${esc(t.name)}</a></td>
     <td>${plName(t.site)}</td><td class="q-wrap q-src">${esc(src)}</td><td>${v2Tag(V2_TASK_STATUS, t.status)}</td>
     ${RH_JUMP_RESERVE ? `<td>${hi ? '<span class="v2-prio-high">高</span>' : '普通'}</td>` : ''}
-    <td class="v2-num">${share}</td>
     <td class="v2-num">${fmtN(Math.round(t.remaining))} / ${fmtN(t.target)}</td>
     <td>${/^\d/.test(t.sched) ? t.sched : '立即'}</td><td>${start}</td>
     <td class="q-wrap">${qFinishText(r)}${exHtml}</td>
@@ -640,88 +635,6 @@ function qOpenTask(id) {
   refreshIcons();
 }
 
-/* ================= 调度审计日志（6.5.6） ================= */
-function qAuditRows() {
-  const f = QS.auditF;
-  const day = s => s.slice(0, 10);
-  const today = new Date(QUEUE_TODAY + 'T00:00:00');
-  const ago = n => { const d = new Date(today); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
-  let from = ago(6); let to = QUEUE_TODAY;
-  if (f.range === 'today') from = QUEUE_TODAY;
-  if (f.range === '30d') from = ago(29);
-  if (f.range === 'custom') { from = f.from || '0000'; to = f.to || '9999'; }
-  const kw = f.task.trim().toLowerCase();
-  return QS.audit.filter(r => day(r.time) >= from && day(r.time) <= to &&
-    (!f.queue || r.queue === f.queue) && (!f.action || r.action === f.action) && (!f.op || r.op === f.op) &&
-    (!kw || (r.task && (r.task.toLowerCase().includes(kw) || ((v2Task(r.task) || {}).name || '').toLowerCase().includes(kw)))) &&
-    qInScope((qAcct(r.queue) || {}).bl));
-}
-function qRenderAudit() {
-  const host = document.getElementById('paneAudit');
-  const f = QS.auditF;
-  const ops = [...new Set(QS.audit.map(r => r.op))];
-  const accts = V2_ACCOUNTS.filter(a => qInScope(a.bl));
-  host.innerHTML = `
-    <section class="card filter-card">
-      <div class="filter-row">
-        <div class="filter-item"><span class="filter-label">时间范围</span>
-          <div class="seg-group" id="qaRange">${[['today', '今天'], ['7d', '最近 7 天'], ['30d', '最近 30 天'], ['custom', '自定义']].map(([k, l]) => `<button class="seg-btn ${f.range === k ? 'active' : ''}" data-range="${k}">${l}</button>`).join('')}</div>
-          <span id="qaCustom" ${f.range === 'custom' ? '' : 'hidden'} class="v2-flex"><input type="date" class="input" id="qaFrom" value="${f.from}" style="width:140px"> 至 <input type="date" class="input" id="qaTo" value="${f.to}" style="width:140px"></span>
-        </div>
-        <div class="filter-item"><span class="filter-label">队列</span>
-          <select class="select" id="qaQueue"><option value="">全部</option>${accts.map(a => `<option value="${a.id}" ${f.queue === a.id ? 'selected' : ''}>${qQueueName(a)}</option>`).join('')}</select></div>
-        <div class="filter-item"><span class="filter-label">动作</span>
-          <select class="select" id="qaAction"><option value="">全部</option>${QUEUE_ACTIONS.map(x => `<option ${f.action === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-        <div class="filter-item"><span class="filter-label">操作人</span>
-          <select class="select" id="qaOp"><option value="">全部</option>${ops.map(x => `<option ${f.op === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
-        <div class="filter-item"><span class="filter-label">任务</span>
-          <input class="input" id="qaTask" placeholder="任务 ID 或名称" value="${esc(f.task)}" style="width:180px"></div>
-      </div>
-    </section>
-    <section class="card table-card">
-      <div class="table-card-head v2-flex-between">
-        <h4 class="card-title">调度审计日志 <span class="q-sub">日志保留 12 个月，不可删改</span></h4>
-        <button class="btn btn-outline btn-sm" id="qaExport" style="margin-bottom:12px"><i data-lucide="download"></i>导出</button>
-      </div>
-      <div class="table-scroll"><table class="table stats-table">
-        <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>队列</th><th>任务</th><th>变更</th><th>影响任务</th><th>原因 / 备注</th></tr></thead>
-        <tbody id="qaBody"></tbody></table></div>
-    </section>`;
-  qRenderAuditBody();
-  host.querySelectorAll('#qaRange [data-range]').forEach(b => b.addEventListener('click', () => {
-    f.range = b.dataset.range;
-    host.querySelectorAll('#qaRange .seg-btn').forEach(x => x.classList.toggle('active', x === b));
-    host.querySelector('#qaCustom').hidden = f.range !== 'custom';
-    qRenderAuditBody();
-  }));
-  const onDate = () => {
-    const from = host.querySelector('#qaFrom').value; const to = host.querySelector('#qaTo').value;
-    if (from && to && (new Date(to) - new Date(from)) / 86400000 > 92) { showToast('时间范围不能超过 92 天'); return; }
-    if (from && to && to < from) { showToast('结束日期不能早于开始日期'); return; }
-    f.from = from; f.to = to; qRenderAuditBody();
-  };
-  host.querySelector('#qaFrom').addEventListener('change', onDate);
-  host.querySelector('#qaTo').addEventListener('change', onDate);
-  [['#qaQueue', 'queue'], ['#qaAction', 'action'], ['#qaOp', 'op']].forEach(([sel, k]) =>
-    host.querySelector(sel).addEventListener('change', e => { f[k] = e.target.value; qRenderAuditBody(); }));
-  host.querySelector('#qaTask').addEventListener('input', e => { f.task = e.target.value; qRenderAuditBody(); });
-  host.querySelector('#qaExport').addEventListener('click', () => showToast('已导出（原型）'));
-}
-function qRenderAuditBody() {
-  const body = document.getElementById('qaBody');
-  if (!body) return;
-  const rows = qAuditRows();
-  body.innerHTML = rows.length ? rows.map(r => {
-    const a = qAcct(r.queue); const t = r.task ? v2Task(r.task) : null;
-    return `<tr><td>${r.time}</td><td>${esc(r.op)}</td><td>${r.action}</td><td>${a ? qQueueName(a) : '-'}</td>
-      <td>${t ? `<a class="link-btn" data-detail="${t.id}">${qShortId(t.id)} ${esc(t.name)}</a>` : '-'}</td>
-      <td style="white-space:normal;min-width:180px">${esc(r.change)}</td>
-      <td>${r.affected ? r.affected.split(', ').map(qShortId).join(', ') : '-'}</td>
-      <td style="white-space:normal;min-width:120px">${r.reason ? esc(r.reason) : '-'}</td></tr>`;
-  }).join('') : '<tr><td colspan="8" class="q-empty">暂无审计记录</td></tr>';
-  body.querySelectorAll('[data-detail]').forEach(b => b.addEventListener('click', () => qOpenTask(b.dataset.detail)));
-}
-
 /* ================= 调度参数（6.5.2 回退开关、6.5.4 让行保留比例、附录 A7 缓冲深度、6.5.7 份额轮转） ================= */
 function qRenderParams() {
   const host = document.getElementById('paneParams');
@@ -842,15 +755,14 @@ function qSaveRR(host) {
   showToast('份额轮转配置已保存');
 }
 
-/* ================= 路由（#board / #queue/<账号> / #audit / #params） ================= */
+/* ================= 路由（#board / #queue/<账号>） ================= */
 function qParseHash() {
   const h = decodeURIComponent(location.hash.replace(/^#/, ''));
   if (h.startsWith('queue/')) return { tab: 'board', acct: h.slice(6) };
-  if (h === 'audit') return { tab: h };  // 调度参数页移到后续（附录 C.3）
   return { tab: 'board' };
 }
 function qRoute(keepScroll) {
-  if (location.hash === '#params') history.replaceState(null, '', '#board');
+  if (location.hash === '#params' || location.hash === '#audit') history.replaceState(null, '', '#board'); /* 调度参数页 → 附录 C.3；调度审计页已删（2026-12-10） */
   let r = qParseHash();
   if (r.acct) {
     const a = qAcct(r.acct);
@@ -858,11 +770,10 @@ function qRoute(keepScroll) {
   }
   const y = window.scrollY;
   document.querySelectorAll('#qTabs [data-qtab]').forEach(b => b.classList.toggle('active', b.dataset.qtab === r.tab));
-  const show = { paneBoard: r.tab === 'board' && !r.acct, paneDetail: !!r.acct, paneAudit: r.tab === 'audit', paneParams: r.tab === 'params' };
+  const show = { paneBoard: r.tab === 'board' && !r.acct, paneDetail: !!r.acct, paneParams: r.tab === 'params' };
   Object.entries(show).forEach(([id, v]) => { document.getElementById(id).hidden = !v; });
   if (show.paneBoard) qRenderBoard();
   if (show.paneDetail) qRenderDetail(r.acct);
-  if (show.paneAudit) { if (keepScroll === true && document.getElementById('qaBody')) qRenderAuditBody(); else qRenderAudit(); }
   if (show.paneParams && keepScroll !== true) qRenderParams();
   qRenderClock();
   refreshIcons();
@@ -870,7 +781,7 @@ function qRoute(keepScroll) {
 }
 function qRenderNav() {
   const r = qParseHash();
-  const sub = { board: 'queue-board', audit: 'queue-audit', params: 'queue-params' }[r.tab];
+  const sub = { board: 'queue-board', params: 'queue-params' }[r.tab];
   renderSidebar('reach', 'reach-queue', sub);
   refreshIcons();
 }
